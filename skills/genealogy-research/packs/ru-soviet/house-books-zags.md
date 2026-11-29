@@ -11,7 +11,7 @@ Municipal house books (held in regional/city state archives, such as `spbarchive
 - household members at the same apartment.
 
 **Workflow before paying for a viewing day-pass:**
-1. Search the archive catalog systematically (respecting portal terms and rate limits) for all known family addresses and neighboring years.
+1. Search the archive catalog systematically (respecting portal terms and rate limits) for all known family addresses and neighboring years. **Portal tip (`spbarchives.ru`):** fond prefixes in catalog URLs must use **Latin** letters (e.g., `R-7965`, not Cyrillic `Р-7965`, which returns an empty page without `entityId`); non-digitized units open as `0/0`.
 2. Distinguish **free** collections (e.g., re-evacuation files or burial books where open) from **paid** collections before purchasing a day-pass.
 3. Build a prioritized target list of exact call numbers; state the exact fee to the user before purchase.
 4. Use **binary search** inside alphabetical house books (rough Cyrillic anchor: `А` ≈ 6%, `К` ≈ 35%, `Р` ≈ 60%), then sort by date within the letter.

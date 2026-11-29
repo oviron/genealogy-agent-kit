@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package (zero runtime dependencies)
+        run: pip install -e .
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Validate & verify synthetic demo workspace
+        env:
+          GENKIT_NO_TELEMETRY: "1"
+        run: |
+          genkit --json validate --project examples/synthetic-family
+          genkit --json build --project examples/synthetic-family --public --strict --check
+
+  lint-shell-and-html:
+    name: Shell & HTML JS Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Shellcheck partner-run.sh
+        run: |
+          sh -n adapters/generic/partner-run.sh
+          shellcheck -s sh adapters/generic/partner-run.sh
+
+      - name: Verify embedded JS in examples/synthetic-family/tree.html
+        run: |
+          python3 - <<'PY'
+          import re, subprocess, tempfile
+          from pathlib import Path
+
+          html = Path("examples/synthetic-family/tree.html").read_text(encoding="utf-8")
+          m = re.search(r"<script>(.*)</script>", html, re.S)
+          assert m, "Missing <script> tag in tree.html"
+          with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
+              f.write(m.group(1))
+              js_path = f.name
+          res = subprocess.run(["node", "--check", js_path], capture_output=True, text=True)
+          Path(js_path).unlink()
+          assert res.returncode == 0, res.stderr
+          print("Embedded HTML JS syntax OK")
+          PY

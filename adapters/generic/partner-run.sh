@@ -54,15 +54,15 @@ case "$ENGINE" in
   codex)
     if [ -n "$THREAD_ID" ]; then
       if [ "$#" -gt 0 ]; then
-        codex exec resume -c sandbox_mode=\"read-only\" -o "$OUT" "$@" "$THREAD_ID" -- - < "$BRIEF"
+        codex exec resume --skip-git-repo-check -c sandbox_mode=\"read-only\" "$@" -o "$OUT" "$THREAD_ID" - < "$BRIEF"
       else
-        codex exec resume -c sandbox_mode=\"read-only\" -o "$OUT" "$THREAD_ID" - < "$BRIEF"
+        codex exec resume --skip-git-repo-check -c sandbox_mode=\"read-only\" -o "$OUT" "$THREAD_ID" - < "$BRIEF"
       fi
     else
       if [ "$#" -gt 0 ]; then
-        codex exec -s read-only -C "$PWD" -o "$OUT" "$@" -- - < "$BRIEF"
+        codex exec --skip-git-repo-check -s read-only -C "$PWD" "$@" -o "$OUT" - < "$BRIEF"
       else
-        codex exec -s read-only -C "$PWD" -o "$OUT" - < "$BRIEF"
+        codex exec --skip-git-repo-check -s read-only -C "$PWD" -o "$OUT" - < "$BRIEF"
       fi
       echo "Note: save the printed Codex session ID into $THREAD_FILE to resume this thread." >&2
     fi
