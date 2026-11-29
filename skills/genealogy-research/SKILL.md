@@ -15,7 +15,7 @@ Check `project.json` (via `genkit status`). If `project.json` does not exist or 
 3. **Browser, access & privacy rules:** which browser channel for authenticated archives, plus living-person privacy and archive ToS policy.
 4. **Starting point:** fresh seed (user's starting family facts) or migrating an existing GEDCOM / scans directory (`genkit import-gedcom`, `genkit import-scans`).
 
-Persist the answers once via `genkit init` + `genkit configure ... --complete-onboarding`. Every subsequent session and compaction reads `project.json` and `BOARD.md` automatically.
+Persist the answers once via `genkit init` + `genkit configure ... --complete-onboarding`, then run `genkit doctor` at the start of every sprint (and verify live browser sessions for login portals before committing to a browser track). Every subsequent session and compaction reads `project.json` and `BOARD.md` automatically.
 
 ## 1. Seed & Intake (First 15 Minutes)
 

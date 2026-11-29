@@ -28,6 +28,8 @@ If you installed the full repository locally, you can also use the helper script
 
 ## Guardrails
 
+- **Roll over scout threads every 4–5 tasks (~200k tokens):** resume threads grow linearly with every turn; once a small delta costs >200k tokens, reset `.genkit/partner.thread` and seed the fresh thread from `BOARD.md`.
+- **Keep Adversarial Verification (`H-NNNN`) in a fresh clean-context run:** pass ONLY `H-NNNN.json`, cited `E-NNNN.json`, relevant `searches.jsonl` rows, and the zoomed `*_crop.jpg` — cheaper and genuinely independent.
 - **Never rely on `--resume-last` when parallel jobs run** in the same workspace: store and pass the explicit thread/session ID in `.genkit/partner.thread`.
 - **Check output files + process PID**, not just wrapper status text (background wrappers can leave zombie `running` labels after the worker already exited and wrote `team/out/T-0001.md`).
 - **One commit owner:** the partner never mutates canonical data or commits to the shared Git checkout.

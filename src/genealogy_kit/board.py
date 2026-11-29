@@ -1,4 +1,4 @@
-"""Anti-tunneling portfolio board logic (`genkit next`)."""
+"""Anti-tunneling portfolio board logic (`genkit next`, `genkit board-update`)."""
 
 from __future__ import annotations
 
@@ -66,7 +66,6 @@ def recommend_next(store: ProjectStore, *, now_ts: float | None = None) -> dict[
                 }
             )
 
-    # Always prefer non-over-timebox ready lines strictly over lines that exceeded their timebox
     active_ready.sort(key=lambda item: (1 if item["over_timebox"] else 0, -item["score"], item["line_id"]))
 
     return {
@@ -92,7 +91,10 @@ def upsert_line(
     return_trigger: str | None = None,
     add_minutes: int | None = None,
     reset_block: bool = False,
+    clear_queue: bool = False,
     push_step: str | None = None,
+    push_steps: list[str] | None = None,
+    remove_step: str | None = None,
     pop_step: bool = False,
     touch: bool = False,
 ) -> dict[str, Any]:
@@ -135,10 +137,33 @@ def upsert_line(
     if add_minutes is not None:
         target["current_block_minutes"] = int(target.get("current_block_minutes", 0)) + add_minutes
         target["total_minutes"] = int(target.get("total_minutes", 0)) + add_minutes
+
+    queue = target.setdefault("ready_queue", [])
+    if clear_queue:
+        queue.clear()
+    if remove_step is not None:
+        if remove_step.isdigit():
+            idx = int(remove_step)
+            if 0 <= idx < len(queue):
+                queue.pop(idx)
+        else:
+            needle = remove_step.lower()
+            for idx, item in enumerate(queue):
+                if needle in str(item).lower():
+                    queue.pop(idx)
+                    break
+    if pop_step and queue:
+        queue.pop(0)
+
+    to_add: list[str] = []
     if push_step:
-        target.setdefault("ready_queue", []).append(push_step)
-    if pop_step and target.get("ready_queue"):
-        target["ready_queue"].pop(0)
+        to_add.append(push_step)
+    if push_steps:
+        to_add.extend(push_steps)
+    for step in to_add:
+        if step and step not in queue:
+            queue.append(step)
+
     if touch:
         target["last_meaningful_at"] = utc_now_iso()
 

@@ -251,7 +251,7 @@ def export_gedcom(store: ProjectStore, *, public: bool = False) -> str:
     out: list[str] = [
         "0 HEAD",
         "1 SOUR GENKIT",
-        "2 VERS 0.1.0",
+        "2 VERS 0.2.0",
         "2 NAME Genealogy Agent Kit",
         f"1 SUBM @{subm_id}@",
         "1 GEDC",

@@ -35,6 +35,8 @@ def find_genkit_root(path: Path) -> Path | None:
 
 
 def _log_telemetry(root: Path, event: str, *, ok: bool, meta: dict | None = None) -> None:
+    if os.environ.get("GENKIT_HOOK_DRYRUN") == "1":
+        return
     try:
         tpath = root / ".genkit" / "telemetry.jsonl"
         tpath.parent.mkdir(parents=True, exist_ok=True)

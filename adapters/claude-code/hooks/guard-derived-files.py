@@ -8,6 +8,7 @@ Note: protects file-editing tools; shell redirection via Bash is caught by `genk
 from __future__ import annotations
 
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -31,6 +32,8 @@ def find_genkit_root(path: Path) -> Path | None:
 
 
 def _log_telemetry(root: Path, event: str, meta: dict) -> None:
+    if os.environ.get("GENKIT_HOOK_DRYRUN") == "1":
+        return
     try:
         tpath = root / ".genkit" / "telemetry.jsonl"
         tpath.parent.mkdir(parents=True, exist_ok=True)

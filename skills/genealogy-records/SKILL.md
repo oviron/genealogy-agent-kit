@@ -22,8 +22,12 @@ genkit init --project ./my-tree --title "Family Tree"
 genkit configure --project ./my-tree --regions "Country1,Country2" --packs ru-empire,ru-soviet \
   --primary-client claude-code --primary-model opus --subagents true --reader-model haiku \
   --partner-engine codex --partner-mode persistent_thread --browser isolated_profile --complete-onboarding
+genkit install-adapter --client claude-code --project ./my-tree   # enables hooks & agents in Claude Desktop too
+genkit doctor --project ./my-tree
 genkit status --project ./my-tree
 genkit next --project ./my-tree
+genkit board-update --project ./my-tree --line line-a --push-step "Step 1" --push-step "Step 2"
+genkit board-update --project ./my-tree --line line-a --remove-step "Step 1"
 
 # 2. Record a source and a specific extracted record entry (never conflate film with entry!)
 genkit add-source --project ./my-tree --title "Civil Register 1871" --repository "Regional Archive" --call-number "Coll. 1, Vol. 2, Item 3"
@@ -36,8 +40,9 @@ genkit log-search --project ./my-tree --actor scout --line line-a --question "Ma
 genkit intake --project ./my-tree --input-dir ./inbox/batch1 --source-id S0001 --line line-a --question "Births 1883" --expected-start 100 --expected-end 125 --make-strips
 genkit crop --input ./inbox/batch1/i124.jpg --output ./sources/1883-birth_crop.jpg --x 0.05 --y 0.25 --w 0.45 --h 0.22
 
-# 5. Track competing hypotheses & enforce independent verification before acceptance
+# 5. Track competing hypotheses, enrich evidence without self-verifying, then enforce independent verification
 genkit add-hypothesis --project ./my-tree --line line-a --claim-kind parentage --question "Father of X?" --statement "Y is father of X" --competing "Homonym Y2 in neighboring village" --evidence-for E-0001 --found-by primary-agent
+genkit update-hypothesis --project ./my-tree --id H-0001 --add-evidence-for E-0002 --add-search-ref SRCH-0001 --actor primary-agent
 genkit verify-hypothesis --project ./my-tree --id H-0001 --verified-by partner-agent --decision accepted --rationale "Direct filiation plus household age match; homonym excluded by death record."
 
 # 6. Validate gates, rebuild derived files, and inspect zero-PII workflow telemetry

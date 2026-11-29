@@ -10,10 +10,12 @@ Loading hundreds of full-resolution archival scans directly into a flagship reas
 ## 2. Before Reading Any Unindexed Volume
 
 1. **Check for an existing text layer first:** archive full-text search, national HTR portals, published transcripts.
-2. **Build a volume map:** inspect the opening inventory/index leaves (often images 1–10) and record `year -> volume/film -> section frame ranges (births/marriages/deaths or districts/villages) -> summary totals`.
-3. **Verify the year on the actual page header:** catalogs frequently mislabel years or mix two years on one reel.
-4. **Use binary search inside sorted volumes:** for alphabetical books or numbered leaves, jump by bisection (2–6 hops) and verify the `frame <-> leaf` offset on both sides of inserts or renumberings.
-5. **Summary totals** at the end of a section check *completeness of the volume*, not that every entry was read accurately.
+2. **Build a volume map with 10-frame probes:** inspect the opening inventory leaves (images 1–10) or probe every ~10 frames by section/column headers to isolate only the target section (commonly cutting a 200-frame book down to ~40 target frames).
+3. **Verify the year and entry numbering on actual page headers:** catalogs frequently mislabel years, and archival volumes are sometimes filmed **out of entry-number order** (e.g., entries 1–3, then 30–46, then 4–29) — always check entry numbers across boundaries so a displaced block is never missed.
+4. **Inspect full spreads before cropping one side:** never scan only the left half of a two-page spread without first confirming that key columns (witnesses, residence, notes) do not carry over to the right page.
+5. **Watch browser screenshot budgets:** interactive browser tools that return inline screenshots on every turn flood orchestrator context just like raw `Read` calls (~50–60 MB per 100–120 browser turns). For multi-page reading, stage frames locally with `genkit intake` + blind cheap reader instead of paging through 100 inline browser screenshots.
+6. **Use binary search inside sorted volumes:** for alphabetical books or numbered leaves, jump by bisection (2–6 hops) and verify the `frame <-> leaf` offset on both sides of inserts or renumberings.
+7. **Summary totals** at the end of a section check *completeness of the volume*, not that every entry was read accurately.
 
 ## 3. Screening Techniques That Cut Cost
 

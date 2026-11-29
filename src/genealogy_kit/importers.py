@@ -73,11 +73,14 @@ def _parse_gedcom_date(raw: str) -> dict[str, Any]:
             rest = rest[len(mod) :].strip()
             break
 
+    val = _norm_date_token(rest, calendar)
+    precision = "year" if re.match(r"^\d{4}$", val) else ("month" if re.match(r"^\d{4}-\d{2}$", val) else "day")
     return {
         "raw": raw.strip(),
         "calendar": calendar,
         "kind": kind,
-        "value": _norm_date_token(rest, calendar),
+        "precision": precision,
+        "value": val,
     }
 
 
@@ -374,9 +377,16 @@ def import_scans(store: ProjectStore, scans_dir: Path) -> dict[str, int]:
 
     created_sources = 0
     created_entries = 0
+    paired_crops = 0
+    standalone_crops = 0
+    linked_people = 0
 
-    for p in originals:
-        parts = p.stem.split("_")
+    matched_crop_stems: set[str] = set()
+
+    def _register_file(p: Path, crop_match: Path | None, is_standalone_crop: bool) -> None:
+        nonlocal created_sources, created_entries, paired_crops
+        stem_for_parse = p.stem[:-5] if is_standalone_crop and p.stem.endswith("_crop") else p.stem
+        parts = stem_for_parse.split("_")
         head = parts[0]
         archive_part = parts[1] if len(parts) > 1 else "unspecified"
         frame_part = parts[2] if len(parts) > 2 else ""
@@ -404,9 +414,9 @@ def import_scans(store: ProjectStore, scans_dir: Path) -> dict[str, int]:
         except ValueError:
             rel_path = str(p)
 
-        files_list = [{"path": rel_path, "kind": "original", "title": desc}]
-        crop_match = crops_by_stem.get(p.stem)
+        files_list = [{"path": rel_path, "kind": "crop" if is_standalone_crop else "original", "title": desc}]
         if crop_match:
+            paired_crops += 1
             try:
                 crop_rel = str(crop_match.relative_to(store.root))
             except ValueError:
@@ -430,7 +440,7 @@ def import_scans(store: ProjectStore, scans_dir: Path) -> dict[str, int]:
             "source_id": sid,
             "kind": "imported_scan",
             "citation": citation,
-            "date": {"raw": year, "calendar": "gregorian", "kind": "exact", "value": year} if year else {},
+            "date": {"raw": year, "calendar": "gregorian", "kind": "exact", "precision": "year", "value": year} if year else {},
             "transcript": "",
             "mentions": [],
             "files": files_list,
@@ -440,5 +450,45 @@ def import_scans(store: ProjectStore, scans_dir: Path) -> dict[str, int]:
         store.save_entry(entry)
         created_entries += 1
 
+    for p in originals:
+        crop_match = crops_by_stem.get(p.stem)
+        if crop_match:
+            matched_crop_stems.add(p.stem)
+        _register_file(p, crop_match, False)
+
+    # Also register standalone *_crop.* files so no scan is silently skipped
+    for stem, crop_path in sorted(crops_by_stem.items()):
+        if stem not in matched_crop_stems:
+            standalone_crops += 1
+            _register_file(crop_path, None, True)
+
+    # Cross-link existing people[].media paths with imported entry files
+    path_to_eid: dict[str, str] = {}
+    for eid, e in entries.items():
+        for fobj in e.get("files", []):
+            fp = str(fobj.get("path") or "")
+            if fp:
+                path_to_eid[fp] = eid
+                path_to_eid[Path(fp).name] = eid
+
+    people = store.load_people()
+    people_changed = False
+    for pid, person in people.items():
+        for media in person.get("media", []):
+            mp = str(media.get("path") or "")
+            eid = path_to_eid.get(mp) or path_to_eid.get(Path(mp).name)
+            if eid and eid not in person.get("source_entries", []):
+                person.setdefault("source_entries", []).append(eid)
+                people_changed = True
+                linked_people += 1
+    if people_changed:
+        store.save_people(people)
+
     store.save_sources(sources)
-    return {"sources": created_sources, "entries": created_entries}
+    return {
+        "sources": created_sources,
+        "entries": created_entries,
+        "paired_crops": paired_crops,
+        "standalone_crops": standalone_crops,
+        "linked_people_media": linked_people,
+    }

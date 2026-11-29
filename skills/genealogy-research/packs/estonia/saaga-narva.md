@@ -12,7 +12,9 @@
 
 ## Practical Traps & Tips
 
-1. **Transkribus births != complete coverage:** Transkribus indexes birth registers, NOT marriages or confession lists. Always follow up in Saaga (`EAA.*`) for marriages, parents' origins, and household composition.
-2. **Beware misleading archival file titles in Saaga:** files translated or titled as "resident lists" (*списки жителей*) can turn out to be tax declarations rather than household censuses — verify the opening leaf header before drawing negative conclusions.
-3. **Orthography & scripts:** search Cyrillic, Estonian/Latin, and German/Swedish transliterations depending on parish confession (Orthodox vs Lutheran) and period (Imperial Russian vs Republic of Estonia 1918–1940).
-4. **Distinguish one individual's presence from the whole household:** finding one relative as a witness or godparent in a town register proves only *that person's* presence on that date, not that the parents still lived there — verify separately via marriages and confession lists.
+1. **Direct frame navigation in Saaga:** open frames directly via `_purl.php?shc=<call_number>:<frame>` (e.g., `EAA.5345.1.101:93`). Editing `idx` or `img` parameters directly in the viewer URL breaks the server hash (`badhash`). Always verify the VAU/Saaga login session is still active before launching a sprint — expired sessions redirect `_purl` to login.
+2. **Transkribus births != complete coverage:** Transkribus indexes birth registers, NOT marriages or confession lists. Always follow up in Saaga (`EAA.*`) for marriages, parents' origins, and household composition.
+3. **Beware misleading archival file titles in Saaga:** files translated or titled as "resident lists" (*списки жителей*) can turn out to be tax declarations rather than household censuses — verify the opening leaf header before drawing negative conclusions.
+4. **Orthography & scripts:** search Cyrillic, Estonian/Latin, and German/Swedish transliterations depending on parish confession (Orthodox vs Lutheran) and period (Imperial Russian vs Republic of Estonia 1918–1940).
+5. **Check entry numbers & full spreads:** composite registers can have sections filmed out of entry-number sequence, and marriage columns often span both left and right pages.
+6. **Distinguish one individual's presence from the whole household:** finding one relative as a witness or godparent in a town register proves only *that person's* presence on that date, not that the parents still lived there — verify separately via marriages and confession lists.

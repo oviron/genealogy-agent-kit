@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .adapters import install_claude_adapter, run_doctor
 from .board import recommend_next, upsert_line
 from .gedcom_export import export_gedcom, validate_gedcom_text
 from .html_export import export_html
@@ -178,7 +179,9 @@ def _cmd_board_update(args: argparse.Namespace) -> int:
         return_trigger=args.return_trigger,
         add_minutes=args.add_minutes,
         reset_block=args.reset_block,
-        push_step=args.push_step,
+        clear_queue=args.clear_queue,
+        push_steps=args.push_step,
+        remove_step=args.remove_step,
         pop_step=args.pop_step,
         touch=args.touch,
     )
@@ -311,6 +314,48 @@ def _cmd_add_hypothesis(args: argparse.Namespace) -> int:
         meta={"claim_kind": args.claim_kind},
     )
     _emit(saved, args.json)
+    return 0
+
+
+def _cmd_update_hypothesis(args: argparse.Namespace) -> int:
+    """Allow the author to enrich an open hypothesis with new evidence/search_refs without setting verified_by."""
+    t0 = time.monotonic()
+    store = ProjectStore(Path(args.project))
+    hyps = store.load_hypotheses()
+    if args.id not in hyps:
+        raise ValueError(f"Unknown hypothesis: {args.id}")
+    hyp = hyps[args.id]
+    if args.statement is not None:
+        hyp["statement"] = args.statement
+    if args.question is not None:
+        hyp["question"] = args.question
+    if args.decisive_test is not None:
+        hyp["decisive_test"] = args.decisive_test
+    for val in args.add_competing or []:
+        if val not in hyp.setdefault("competing_explanations", []):
+            hyp["competing_explanations"].append(val)
+    for val in args.add_evidence_for or []:
+        if val not in hyp.setdefault("evidence_for", []):
+            hyp["evidence_for"].append(val)
+    for val in args.add_evidence_against or []:
+        if val not in hyp.setdefault("evidence_against", []):
+            hyp["evidence_against"].append(val)
+    for val in args.add_search_ref or []:
+        if val not in hyp.setdefault("search_refs", []):
+            hyp["search_refs"].append(val)
+    if args.rationale is not None:
+        hyp["decision_rationale"] = args.rationale
+    hyp["updated_at"] = utc_now_iso()
+    store.save_hypothesis(hyp)
+    _maybe_log(
+        store,
+        "cli_update_hypothesis",
+        t0=t0,
+        actor=args.actor or "",
+        line=hyp.get("line", ""),
+        meta={"id": hyp["id"]},
+    )
+    _emit(hyp, args.json)
     return 0
 
 
@@ -531,6 +576,29 @@ def _cmd_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_install_adapter(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
+    store = ProjectStore(Path(args.project))
+    store.load_config()
+    if args.client != "claude-code":
+        raise ValueError(f"Unsupported client '{args.client}'. Supported: claude-code")
+    res = install_claude_adapter(
+        store,
+        claude_dir=Path(args.claude_dir) if args.claude_dir else None,
+        kit_root=Path(args.kit_root) if args.kit_root else None,
+    )
+    _maybe_log(store, "cli_install_adapter", t0=t0, meta={"client": args.client, "added_hooks": res["added_hooks"]})
+    _emit(res, args.json)
+    return 0
+
+
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    store = ProjectStore(Path(args.project))
+    res = run_doctor(store, claude_dir=Path(args.claude_dir) if args.claude_dir else None)
+    _emit(res, args.json)
+    return 0 if res.get("ok") else 1
+
+
 def _cmd_import_gedcom(args: argparse.Namespace) -> int:
     t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
@@ -605,7 +673,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--return-trigger")
     s.add_argument("--add-minutes", type=int)
     s.add_argument("--reset-block", action="store_true")
-    s.add_argument("--push-step")
+    s.add_argument("--clear-queue", action="store_true", help="Clear ready_queue before applying --push-step")
+    s.add_argument("--push-step", action="append", help="Append step to ready_queue (repeatable)")
+    s.add_argument("--remove-step", help="Remove step by 0-based index or case-insensitive substring")
     s.add_argument("--pop-step", action="store_true")
     s.add_argument("--touch", action="store_true")
     s.set_defaults(func=_cmd_board_update)
@@ -671,6 +741,20 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--decisive-test")
     s.add_argument("--found-by", required=True)
     s.set_defaults(func=_cmd_add_hypothesis)
+
+    s = sub.add_parser("update-hypothesis", help="Append evidence/search_refs/competing notes to an open hypothesis without setting verified_by")
+    _add_proj(s)
+    s.add_argument("--id", required=True)
+    s.add_argument("--actor", default="")
+    s.add_argument("--statement")
+    s.add_argument("--question")
+    s.add_argument("--decisive-test")
+    s.add_argument("--rationale")
+    s.add_argument("--add-competing", action="append")
+    s.add_argument("--add-evidence-for", action="append")
+    s.add_argument("--add-evidence-against", action="append")
+    s.add_argument("--add-search-ref", action="append")
+    s.set_defaults(func=_cmd_update_hypothesis)
 
     s = sub.add_parser("verify-hypothesis", help="Record independent review or status transition on a hypothesis")
     _add_proj(s)
@@ -755,6 +839,18 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--strict", action="store_true", help="Abort build if `validate` reports any errors")
     s.add_argument("--check", action="store_true", help="Verify derived files are up-to-date without writing")
     s.set_defaults(func=_cmd_build)
+
+    s = sub.add_parser("install-adapter", help="Install client-specific hooks & agents (e.g. Claude Desktop/Code without --plugin-dir)")
+    _add_proj(s)
+    s.add_argument("--client", choices=["claude-code"], default="claude-code")
+    s.add_argument("--claude-dir", help="Target .claude directory (defaults to <project>/.claude)")
+    s.add_argument("--kit-root", help="Explicit path to genealogy-agent-kit repository root")
+    s.set_defaults(func=_cmd_install_adapter)
+
+    s = sub.add_parser("doctor", help="Check workspace onboarding, hooks, agents, validation, ffmpeg, and partner CLI")
+    _add_proj(s)
+    s.add_argument("--claude-dir", help="Explicit .claude directory to inspect")
+    s.set_defaults(func=_cmd_doctor)
 
     s = sub.add_parser("import-gedcom", help="Import a legacy GEDCOM 5.5.1 file into canonical data/")
     _add_proj(s)

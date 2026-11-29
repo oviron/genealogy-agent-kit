@@ -70,9 +70,10 @@ PYTHONPATH=src python3 -m genealogy_kit --help
 
 - **Universal Agent Skills (`~/.agents/skills/` — Antigravity, Kimi, OpenCode, `skills.sh`):**
   Copy or symlink `skills/genealogy-research`, `skills/genealogy-records`, and `skills/research-team` into `~/.agents/skills/` (or install from GitHub once published via `npx skills add <your-github-user>/genealogy-agent-kit`).
-- **Claude Code:**
+- **Claude Code / Claude Desktop:**
   - Skills only: symlink `skills/*` into `~/.claude/skills/` (or `.claude/skills/` in a workspace).
-  - Full plugin (skills + pinned-model subagents + context-firewall & derived-file hooks): run `claude --plugin-dir /path/to/genealogy-agent-kit`.
+  - **Claude Desktop & Code (recommended — no `--plugin-dir` needed):** run `genkit install-adapter --client claude-code --project /path/to/your-tree` (merges the 3 guard hooks into `.claude/settings.local.json` and installs pinned-model subagents into `.claude/agents/`), then verify with `genkit doctor --project /path/to/your-tree`.
+  - Temporary CLI plugin session: `claude --plugin-dir /path/to/genealogy-agent-kit`.
 - **Codex:** symlink `skills/*` into `~/.agents/skills/` or `~/.codex/skills/`, and add `adapters/codex/AGENTS.snippet.md` to your workspace `AGENTS.md`.
 - **Antigravity:** point a plugin at this repo (`plugin.json` at root) or copy `adapters/antigravity/rules-snippet.md` into `.agents/rules/genealogy.md`.
 - **Any other agent (DeepSeek, Qwen, Cursor, local LLM):** point the agent at `skills/*/SKILL.md` and let it invoke `genkit`.

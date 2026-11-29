@@ -28,11 +28,12 @@ Agents coordinate through workspace files — never ephemeral chat history that 
 - `data/hypotheses/H-0001.json` — competing claims (`evidence_for`, `evidence_against`, `decisive_test`, `found_by`, `verified_by`).
 - `team/tasks/T-0001.md` → `team/out/T-0001.md` — bounded task briefs and outputs (one file per task, zero write collisions). Read-only workers return their structured report in their reply and the Judge saves it to `team/out/T-0001.md`.
 
-## 3. Persistent Partner Thread (Stop Running 14 Amnesiac Jobs)
+## 3. Persistent Partner Thread With Rollover + Clean-Context Adversary
 
-- Keep **one persistent partner session** per research phase (storing its session/thread ID in `.genkit/partner.thread`) so the partner remembers tested hypotheses, rejected candidates, and dead ends.
-- Send only **deltas** since the last sync (`what changed -> what it affects -> what I need checked or scouted`).
-- For **blind reading** of a contested image inside a persistent thread, send the image path and question **without** your transcription — or spin a clean-context reader pass.
+- Keep **one persistent partner scout thread** per research block (storing its session/thread ID in `.genkit/partner.thread`) so the partner remembers tested catalogs and leads, sending only **deltas** (`what changed -> what it affects -> what I need next`).
+- **Roll over after 4–5 tasks (or ~200k context tokens):** long resume threads accumulate context cost quickly; start a fresh scout thread anchored on `BOARD.md` + `data/searches.jsonl`.
+- **Always run Adversarial Verification (`H-NNNN`) in a fresh clean-context pass** (NOT appended onto a 300k-token scout thread): it is 5–10× cheaper and genuinely blind.
+- **Antibot handoff:** when a read-only CLI partner hits antibot/captcha portals, tag `HANDOFF_TO_FETCHER` with exact URL/query so the browser agent resolves it in 2–3 calls.
 - See `reference/partner-threads.md` for resume patterns across Codex, Claude Code, Kimi, OpenCode, Qwen, DeepSeek, and custom CLI tools.
 
 ## 4. Event-Driven Sync (Not Clock Promises)
