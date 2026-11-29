@@ -154,6 +154,75 @@ class V02FeaturesTests(unittest.TestCase):
         self.assertEqual(res.returncode, 2)
         self.assertFalse((self.root / ".genkit" / "telemetry.jsonl").exists())
 
+    def test_log_search_minutes_updates_board_timers(self) -> None:
+        self.store.save_board(
+            {
+                "version": 1,
+                "timebox_minutes": 90,
+                "lines": [
+                    {
+                        "id": "line-a",
+                        "name": "Line A",
+                        "status": "active",
+                        "priority": "high",
+                        "owner": "claude",
+                        "current_question": "Q",
+                        "total_minutes": 10,
+                        "current_block_minutes": 5,
+                        "ready_queue": ["Step 1"],
+                    }
+                ],
+            }
+        )
+        res = _cli(
+            "--json", "log-search", "--project", str(self.root),
+            "--actor", "claude", "--line", "line-a", "--question", "Check 1905",
+            "--mode", "manual_eyes", "--outcome", "partial", "--covered-range", "1-10",
+            "--minutes", "15",
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        row = json.loads(res.stdout)
+        self.assertEqual(row["minutes"], 15)
+        board = self.store.load_board()
+        line = board["lines"][0]
+        self.assertEqual(line["total_minutes"], 25)
+        self.assertEqual(line["current_block_minutes"], 20)
+        self.assertTrue(line.get("last_meaningful_at"))
+
+    def test_report_telemetry_since_filters_old_events_and_searches(self) -> None:
+        tpath = self.root / ".genkit" / "telemetry.jsonl"
+        tpath.parent.mkdir(parents=True, exist_ok=True)
+        tpath.write_text(
+            "\n".join(
+                [
+                    json.dumps({"ts": "2026-11-28T10:00:00Z", "event": "friction_note", "ok": False, "meta": {"category": "tool", "severity": "med", "summary": "Old sprint note"}}),
+                    json.dumps({"ts": "2026-11-29T16:05:00Z", "event": "friction_note", "ok": True, "meta": {"category": "browser", "severity": "positive", "summary": "New sprint note"}}),
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        spath = self.root / "data" / "searches.jsonl"
+        spath.write_text(
+            "\n".join(
+                [
+                    json.dumps({"id": "SRCH-0001", "timestamp": "2026-11-28T10:01:00Z", "actor": "a", "line": "l1", "question": "old", "mode": "manual_eyes", "outcome": "empty", "covered_range": "1-2"}),
+                    json.dumps({"id": "SRCH-0002", "timestamp": "2026-11-29T16:10:00Z", "actor": "a", "line": "l1", "question": "new", "mode": "manual_eyes", "outcome": "matches", "covered_range": "3-5"}),
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        res = _cli("--json", "report-telemetry", "--project", str(self.root), "--since", "2026-11-29T16:00:00Z")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        rep = json.loads(res.stdout)
+        self.assertEqual(rep["since"], "2026-11-29T16:00:00Z")
+        self.assertEqual(rep["telemetry_events_total"], 1)
+        self.assertEqual(len(rep["friction_notes"]), 1)
+        self.assertEqual(rep["friction_notes"][0]["summary"], "New sprint note")
+        self.assertEqual(rep["searches"]["total"], 1)
+        self.assertEqual(rep["searches"]["by_outcome"], {"matches": 1})
+
 
 if __name__ == "__main__":
     unittest.main()

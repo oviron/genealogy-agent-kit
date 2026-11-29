@@ -33,8 +33,8 @@ genkit board-update --project ./my-tree --line line-a --remove-step "Step 1"
 genkit add-source --project ./my-tree --title "Civil Register 1871" --repository "Regional Archive" --call-number "Coll. 1, Vol. 2, Item 3"
 genkit add-entry --project ./my-tree --source-id S0001 --kind marriage --leaf "14v" --image 38 --entry-no "10" --date "1871-04-18" --calendar gregorian --transcript "..." --actor judge
 
-# 3. Record every search pass — including empty results and gaps!
-genkit log-search --project ./my-tree --actor scout --line line-a --question "Marriage 1870-1875" --source-id S0001 --intended-range "1-80" --covered-range "1-38,40-80" --gap "39:illegible" --mode manual_eyes --outcome matches --matched E-0001
+# 3. Record every search pass — including empty results, gaps, and optional --minutes (auto-updates board timers!)
+genkit log-search --project ./my-tree --actor scout --line line-a --question "Marriage 1870-1875" --source-id S0001 --intended-range "1-80" --covered-range "1-38,40-80" --gap "39:illegible" --mode manual_eyes --outcome matches --matched E-0001 --minutes 15
 
 # 4. Stage authorized local frames -> checks gaps & MD5 duplicates, stitches strips, logs search automatically
 genkit intake --project ./my-tree --input-dir ./inbox/batch1 --source-id S0001 --line line-a --question "Births 1883" --expected-start 100 --expected-end 125 --make-strips
@@ -50,7 +50,7 @@ genkit validate --project ./my-tree
 genkit build --project ./my-tree                              # full local workspace build
 genkit build --project ./my-tree --public --out-dir ./public  # redacted public bundle (omits BOARD.md & sources.md)
 genkit log-friction --project ./my-tree --category browser --severity med --summary "Viewer requires manual reload after 15 frames"
-genkit report-telemetry --project ./my-tree --json            # post-sprint engineering retro (zero PII)
+genkit report-telemetry --project ./my-tree --since 2026-11-29T16:00:00Z --json  # sprint-scoped retro (zero PII)
 ```
 
 ## Migration from Existing Projects

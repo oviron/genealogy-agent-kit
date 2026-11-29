@@ -402,30 +402,37 @@ def _cmd_log_search(args: argparse.Namespace) -> int:
         else:
             rng, reason = g, "unspecified"
         gaps.append({"range": rng.strip(), "reason": reason.strip()})
-    row = store.append_search(
-        {
-            "actor": args.actor,
-            "line": args.line,
-            "question": args.question,
-            "source_id": args.source_id or "",
-            "source_label": args.source_label or "",
-            "query_variants": args.query or [],
-            "intended_range": args.intended_range or "",
-            "covered_range": args.covered_range or "",
-            "gaps": gaps,
-            "mode": args.mode,
-            "outcome": args.outcome,
-            "matched_entries": args.matched or [],
-            "next_step": args.next_step or "",
-        }
-    )
+    search_payload: dict[str, Any] = {
+        "actor": args.actor,
+        "line": args.line,
+        "question": args.question,
+        "source_id": args.source_id or "",
+        "source_label": args.source_label or "",
+        "query_variants": args.query or [],
+        "intended_range": args.intended_range or "",
+        "covered_range": args.covered_range or "",
+        "gaps": gaps,
+        "mode": args.mode,
+        "outcome": args.outcome,
+        "matched_entries": args.matched or [],
+        "next_step": args.next_step or "",
+    }
+    if args.minutes is not None and args.minutes > 0:
+        search_payload["minutes"] = args.minutes
+        upsert_line(store, args.line, add_minutes=args.minutes, touch=True)
+    row = store.append_search(search_payload)
     _maybe_log(
         store,
         "cli_log_search",
         t0=t0,
         actor=args.actor,
         line=args.line,
-        meta={"mode": args.mode, "outcome": args.outcome, "gaps": len(gaps)},
+        meta={
+            "mode": args.mode,
+            "outcome": args.outcome,
+            "gaps": len(gaps),
+            **({"minutes": args.minutes} if args.minutes is not None and args.minutes > 0 else {}),
+        },
     )
     _emit(row, args.json)
     return 0
@@ -448,7 +455,7 @@ def _cmd_log_friction(args: argparse.Namespace) -> int:
 
 def _cmd_report_telemetry(args: argparse.Namespace) -> int:
     store = ProjectStore(Path(args.project))
-    summary = summarize_telemetry(store)
+    summary = summarize_telemetry(store, since=args.since)
     _emit(summary, args.json)
     return 0
 
@@ -783,6 +790,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--outcome", choices=["matches", "empty", "homonyms_only", "access_blocked", "partial", "staged"], required=True)
     s.add_argument("--matched", action="append")
     s.add_argument("--next-step")
+    s.add_argument("--minutes", type=int, help="Optional duration in minutes; also increments board line timers and touches last_meaningful_at")
     s.set_defaults(func=_cmd_log_search)
 
     s = sub.add_parser("log-friction", help="Record a 1-line privacy-safe process observation for later kit upgrades")
@@ -796,6 +804,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("report-telemetry", help="Aggregate zero-PII operational telemetry & retro metrics for this workspace")
     _add_proj(s)
+    s.add_argument("--since", help="Filter telemetry events and searches to timestamps >= ISO UTC value (e.g. 2026-11-29T16:00:00Z)")
     s.set_defaults(func=_cmd_report_telemetry)
 
     s = sub.add_parser("intake", help="Validate local authorized frames, detect gaps/duplicates, build strips, log search")

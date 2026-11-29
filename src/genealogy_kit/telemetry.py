@@ -49,10 +49,13 @@ def record_event(
     return row
 
 
-def summarize_telemetry(store: ProjectStore) -> dict[str, Any]:
+def summarize_telemetry(store: ProjectStore, *, since: str | None = None) -> dict[str, Any]:
     """Aggregate operational telemetry + workspace state into a zero-PII engineering retro report."""
     events = read_jsonl(telemetry_path(store.root))
     searches = store.load_searches()
+    if since:
+        events = [e for e in events if str(e.get("ts", "")) >= since]
+        searches = [s for s in searches if str(s.get("timestamp", "")) >= since]
     hyps = store.load_hypotheses()
     board = store.load_board()
     cfg = store.load_config()
@@ -116,6 +119,7 @@ def summarize_telemetry(store: ProjectStore) -> dict[str, Any]:
 
     return {
         "generated_at": utc_now_iso(),
+        "since": since or "",
         "team_profile": cfg.get("team", {}),
         "regions": cfg.get("regions", []),
         "regional_packs": cfg.get("regional_packs", []),
