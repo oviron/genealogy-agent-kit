@@ -27,22 +27,22 @@ genkit doctor --project ./my-tree
 genkit status --project ./my-tree
 genkit next --project ./my-tree
 genkit board-update --project ./my-tree --line line-a --push-step "Step 1" --push-step "Step 2"
-genkit board-update --project ./my-tree --line line-a --remove-step "Step 1"
+genkit board-update --project ./my-tree --line line-a --remove-step "Step 1" --remove-step "Step 2"
 
 # 2. Record a source and a specific extracted record entry (never conflate film with entry!)
 genkit add-source --project ./my-tree --title "Civil Register 1871" --repository "Regional Archive" --call-number "Coll. 1, Vol. 2, Item 3"
 genkit add-entry --project ./my-tree --source-id S0001 --kind marriage --leaf "14v" --image 38 --entry-no "10" --date "1871-04-18" --calendar gregorian --transcript "..." --actor judge
 
-# 3. Record every search pass — including empty results, gaps, and optional --minutes (auto-updates board timers!)
+# 3. Record every search pass — including empty results, gaps, and optional --minutes (updates board timers and flags over_timebox!)
 genkit log-search --project ./my-tree --actor scout --line line-a --question "Marriage 1870-1875" --source-id S0001 --intended-range "1-80" --covered-range "1-38,40-80" --gap "39:illegible" --mode manual_eyes --outcome matches --matched E-0001 --minutes 15
 
 # 4. Stage authorized local frames -> checks gaps & MD5 duplicates, stitches strips, logs search automatically
 genkit intake --project ./my-tree --input-dir ./inbox/batch1 --source-id S0001 --line line-a --question "Births 1883" --expected-start 100 --expected-end 125 --make-strips
 genkit crop --input ./inbox/batch1/i124.jpg --output ./sources/1883-birth_crop.jpg --x 0.05 --y 0.25 --w 0.45 --h 0.22
 
-# 5. Track competing hypotheses, enrich evidence without self-verifying, then enforce independent verification
+# 5. Track competing hypotheses, enrich/prune evidence without self-verifying, then enforce independent verification
 genkit add-hypothesis --project ./my-tree --line line-a --claim-kind parentage --question "Father of X?" --statement "Y is father of X" --competing "Homonym Y2 in neighboring village" --evidence-for E-0001 --found-by primary-agent
-genkit update-hypothesis --project ./my-tree --id H-0001 --add-evidence-for E-0002 --add-search-ref SRCH-0001 --actor primary-agent
+genkit update-hypothesis --project ./my-tree --id H-0001 --add-evidence-for E-0002 --add-search-ref SRCH-0001 --remove-search-ref SRCH-0000 --actor primary-agent
 genkit verify-hypothesis --project ./my-tree --id H-0001 --verified-by partner-agent --decision accepted --rationale "Direct filiation plus household age match; homonym excluded by death record."
 
 # 6. Validate gates, rebuild derived files, and inspect zero-PII workflow telemetry

@@ -95,6 +95,7 @@ def upsert_line(
     push_step: str | None = None,
     push_steps: list[str] | None = None,
     remove_step: str | None = None,
+    remove_steps: list[str] | None = None,
     pop_step: bool = False,
     touch: bool = False,
 ) -> dict[str, Any]:
@@ -141,13 +142,20 @@ def upsert_line(
     queue = target.setdefault("ready_queue", [])
     if clear_queue:
         queue.clear()
+    to_remove: list[str] = []
     if remove_step is not None:
-        if remove_step.isdigit():
-            idx = int(remove_step)
+        to_remove.append(remove_step)
+    if remove_steps:
+        to_remove.extend(remove_steps)
+    if to_remove:
+        digit_indices = sorted({int(r) for r in to_remove if r.isdigit()}, reverse=True)
+        for idx in digit_indices:
             if 0 <= idx < len(queue):
                 queue.pop(idx)
-        else:
-            needle = remove_step.lower()
+        for r in to_remove:
+            if r.isdigit():
+                continue
+            needle = r.lower()
             for idx, item in enumerate(queue):
                 if needle in str(item).lower():
                     queue.pop(idx)

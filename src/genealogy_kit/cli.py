@@ -181,7 +181,7 @@ def _cmd_board_update(args: argparse.Namespace) -> int:
         reset_block=args.reset_block,
         clear_queue=args.clear_queue,
         push_steps=args.push_step,
-        remove_step=args.remove_step,
+        remove_steps=args.remove_step,
         pop_step=args.pop_step,
         touch=args.touch,
     )
@@ -343,6 +343,15 @@ def _cmd_update_hypothesis(args: argparse.Namespace) -> int:
     for val in args.add_search_ref or []:
         if val not in hyp.setdefault("search_refs", []):
             hyp["search_refs"].append(val)
+    for field, removals in (
+        ("competing_explanations", args.remove_competing),
+        ("evidence_for", args.remove_evidence_for),
+        ("evidence_against", args.remove_evidence_against),
+        ("search_refs", args.remove_search_ref),
+    ):
+        if removals:
+            cur = hyp.setdefault(field, [])
+            hyp[field] = [item for item in cur if item not in removals]
     if args.rationale is not None:
         hyp["decision_rationale"] = args.rationale
     hyp["updated_at"] = utc_now_iso()
@@ -417,10 +426,17 @@ def _cmd_log_search(args: argparse.Namespace) -> int:
         "matched_entries": args.matched or [],
         "next_step": args.next_step or "",
     }
+    updated_line: dict[str, Any] | None = None
     if args.minutes is not None and args.minutes > 0:
         search_payload["minutes"] = args.minutes
-        upsert_line(store, args.line, add_minutes=args.minutes, touch=True)
+        updated_line = upsert_line(store, args.line, add_minutes=args.minutes, touch=True)
     row = store.append_search(search_payload)
+    emit_payload = dict(row)
+    if updated_line is not None:
+        timebox = int(store.load_board().get("timebox_minutes", 60))
+        block_min = int(updated_line.get("current_block_minutes", 0) or 0)
+        emit_payload["line_block_minutes"] = block_min
+        emit_payload["over_timebox"] = block_min >= timebox
     _maybe_log(
         store,
         "cli_log_search",
@@ -434,7 +450,7 @@ def _cmd_log_search(args: argparse.Namespace) -> int:
             **({"minutes": args.minutes} if args.minutes is not None and args.minutes > 0 else {}),
         },
     )
-    _emit(row, args.json)
+    _emit(emit_payload, args.json)
     return 0
 
 
@@ -682,7 +698,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--reset-block", action="store_true")
     s.add_argument("--clear-queue", action="store_true", help="Clear ready_queue before applying --push-step")
     s.add_argument("--push-step", action="append", help="Append step to ready_queue (repeatable)")
-    s.add_argument("--remove-step", help="Remove step by 0-based index or case-insensitive substring")
+    s.add_argument("--remove-step", action="append", help="Remove step by 0-based index or case-insensitive substring (repeatable)")
     s.add_argument("--pop-step", action="store_true")
     s.add_argument("--touch", action="store_true")
     s.set_defaults(func=_cmd_board_update)
@@ -761,6 +777,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--add-evidence-for", action="append")
     s.add_argument("--add-evidence-against", action="append")
     s.add_argument("--add-search-ref", action="append")
+    s.add_argument("--remove-competing", action="append")
+    s.add_argument("--remove-evidence-for", action="append")
+    s.add_argument("--remove-evidence-against", action="append")
+    s.add_argument("--remove-search-ref", action="append")
     s.set_defaults(func=_cmd_update_hypothesis)
 
     s = sub.add_parser("verify-hypothesis", help="Record independent review or status transition on a hypothesis")

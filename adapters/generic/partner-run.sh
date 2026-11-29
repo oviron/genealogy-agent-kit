@@ -1,8 +1,9 @@
 #!/bin/sh
-# Universal model-agnostic read-only partner runner with persistent thread ID support.
+# Universal model-agnostic read-only partner runner with persistent thread ID and image support.
 # Supports: codex | claude | custom (via GENKIT_PARTNER_CMD)
 # Usage:
-#   partner-run.sh --workspace /path/to/tree --brief team/tasks/T-0001.md --out team/out/T-0001.md [--engine codex|claude|custom] [--fresh]
+#   partner-run.sh --workspace /path/to/tree --brief team/tasks/T-0001.md --out team/out/T-0001.md \
+#     [--engine codex|claude|custom] [--fresh] [--image path/to/crop1.jpg ...]
 set -eu
 
 WORKSPACE="."
@@ -11,19 +12,30 @@ OUT=""
 ENGINE="${GENKIT_PARTNER_ENGINE:-codex}"
 FRESH=0
 
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    --workspace) WORKSPACE="$2"; shift 2 ;;
-    --brief) BRIEF="$2"; shift 2 ;;
-    --out) OUT="$2"; shift 2 ;;
-    --engine) ENGINE="$2"; shift 2 ;;
-    --fresh) FRESH=1; shift ;;
-    *) echo "Unknown arg: $1" >&2; exit 2 ;;
+ORIG_COUNT="$#"
+i=0
+while [ "$i" -lt "$ORIG_COUNT" ]; do
+  arg="$1"
+  shift
+  i=$((i + 1))
+  case "$arg" in
+    --workspace) WORKSPACE="$1"; shift; i=$((i + 1)) ;;
+    --brief) BRIEF="$1"; shift; i=$((i + 1)) ;;
+    --out) OUT="$1"; shift; i=$((i + 1)) ;;
+    --engine) ENGINE="$1"; shift; i=$((i + 1)) ;;
+    --fresh) FRESH=1 ;;
+    --image)
+      img="$1"
+      shift
+      i=$((i + 1))
+      set -- "$@" -i "$img"
+      ;;
+    *) echo "Unknown arg: $arg" >&2; exit 2 ;;
   esac
 done
 
 if [ -z "$BRIEF" ] || [ -z "$OUT" ]; then
-  echo "Usage: partner-run.sh --workspace <dir> --brief <file> --out <file> [--engine codex|claude|custom] [--fresh]" >&2
+  echo "Usage: partner-run.sh --workspace <dir> --brief <file> --out <file> [--engine codex|claude|custom] [--fresh] [--image <file>]" >&2
   exit 2
 fi
 
@@ -41,9 +53,17 @@ fi
 case "$ENGINE" in
   codex)
     if [ -n "$THREAD_ID" ]; then
-      codex exec resume -c sandbox_mode=\"read-only\" -o "$OUT" "$THREAD_ID" - < "$BRIEF"
+      if [ "$#" -gt 0 ]; then
+        codex exec resume -c sandbox_mode=\"read-only\" -o "$OUT" "$@" "$THREAD_ID" -- - < "$BRIEF"
+      else
+        codex exec resume -c sandbox_mode=\"read-only\" -o "$OUT" "$THREAD_ID" - < "$BRIEF"
+      fi
     else
-      codex exec -s read-only -C "$PWD" -o "$OUT" - < "$BRIEF"
+      if [ "$#" -gt 0 ]; then
+        codex exec -s read-only -C "$PWD" -o "$OUT" "$@" -- - < "$BRIEF"
+      else
+        codex exec -s read-only -C "$PWD" -o "$OUT" - < "$BRIEF"
+      fi
       echo "Note: save the printed Codex session ID into $THREAD_FILE to resume this thread." >&2
     fi
     ;;

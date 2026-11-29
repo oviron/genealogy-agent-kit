@@ -223,6 +223,86 @@ class V02FeaturesTests(unittest.TestCase):
         self.assertEqual(rep["searches"]["total"], 1)
         self.assertEqual(rep["searches"]["by_outcome"], {"matches": 1})
 
+    def test_board_update_repeatable_remove_step(self) -> None:
+        _cli(
+            "--json", "board-update", "--project", str(self.root),
+            "--line", "line-a", "--push-step", "Alpha", "--push-step", "Beta", "--push-step", "Gamma", "--push-step", "Delta",
+        )
+        res = _cli(
+            "--json", "board-update", "--project", str(self.root),
+            "--line", "line-a", "--remove-step", "beta", "--remove-step", "delta",
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(json.loads(res.stdout)["ready_queue"], ["Alpha", "Gamma"])
+
+        res_idx = _cli(
+            "--json", "board-update", "--project", str(self.root),
+            "--line", "line-a", "--remove-step", "0", "--remove-step", "1",
+        )
+        self.assertEqual(res_idx.returncode, 0, res_idx.stderr)
+        self.assertEqual(json.loads(res_idx.stdout)["ready_queue"], [])
+
+    def test_update_hypothesis_remove_flags_and_log_search_over_timebox(self) -> None:
+        self.store.add_hypothesis(
+            {
+                "id": "H-0001",
+                "line": "line-a",
+                "claim_kind": "identity",
+                "question": "Q?",
+                "statement": "S",
+                "competing_explanations": ["Alt1", "Alt2"],
+                "evidence_for": ["E-0001", "E-0002"],
+                "evidence_against": ["E-0003"],
+                "search_refs": ["SRCH-0001", "SRCH-0002"],
+                "found_by": "claude",
+                "verified_by": "",
+            }
+        )
+        res = _cli(
+            "--json", "update-hypothesis", "--project", str(self.root),
+            "--id", "H-0001", "--actor", "claude",
+            "--remove-search-ref", "SRCH-0001",
+            "--remove-evidence-for", "E-0002",
+            "--remove-evidence-against", "E-0003",
+            "--remove-competing", "Alt1",
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        h = json.loads(res.stdout)
+        self.assertEqual(h["search_refs"], ["SRCH-0002"])
+        self.assertEqual(h["evidence_for"], ["E-0001"])
+        self.assertEqual(h["evidence_against"], [])
+        self.assertEqual(h["competing_explanations"], ["Alt2"])
+        self.assertEqual(h["verified_by"], "")
+
+        self.store.save_board(
+            {
+                "version": 1,
+                "timebox_minutes": 30,
+                "lines": [
+                    {
+                        "id": "line-a",
+                        "name": "Line A",
+                        "status": "active",
+                        "priority": "high",
+                        "owner": "claude",
+                        "current_block_minutes": 20,
+                        "total_minutes": 20,
+                        "ready_queue": ["Step 1"],
+                    }
+                ],
+            }
+        )
+        res_s = _cli(
+            "--json", "log-search", "--project", str(self.root),
+            "--actor", "claude", "--line", "line-a", "--question", "Check",
+            "--mode", "manual_eyes", "--outcome", "empty", "--covered-range", "1-5",
+            "--minutes", "15",
+        )
+        self.assertEqual(res_s.returncode, 0, res_s.stderr)
+        payload = json.loads(res_s.stdout)
+        self.assertEqual(payload["line_block_minutes"], 35)
+        self.assertTrue(payload["over_timebox"])
+
 
 if __name__ == "__main__":
     unittest.main()
