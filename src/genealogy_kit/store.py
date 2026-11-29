@@ -333,9 +333,45 @@ class ProjectStore:
         append_jsonl(self.searches_path, row)
         return row
 
-    def add_person(self, person: dict[str, Any]) -> dict[str, Any]:
+    def add_person(self, person: dict[str, Any], *, overwrite: bool = False) -> dict[str, Any]:
         people = self.load_people()
         pid = validate_safe_id(person.get("id") or next_prefixed_id(people.keys(), "P"), "person_id")
+        if pid in people and not overwrite:
+            existing = dict(people[pid])
+            names = dict(existing.get("names") or {})
+            for k, v in (person.get("names") or {}).items():
+                if v:
+                    names[k] = v
+            existing["names"] = names
+            for field in ("sex", "confidence", "label"):
+                if person.get(field) and not (field == "sex" and person[field] == "U" and existing.get("sex") not in (None, "", "U")):
+                    existing[field] = person[field]
+            if person.get("living") in (True, False):
+                existing["living"] = person["living"]
+            for ev_key in ("birth", "death", "burial"):
+                if isinstance(person.get(ev_key), dict) and person[ev_key]:
+                    merged_ev = dict(existing.get(ev_key) or {})
+                    merged_ev.update({k: v for k, v in person[ev_key].items() if v is not None and v != ""})
+                    existing[ev_key] = merged_ev
+            for list_field in ("bio_notes", "source_entries"):
+                cur = list(existing.get(list_field) or [])
+                for item in person.get(list_field) or []:
+                    if item and item not in cur:
+                        cur.append(item)
+                existing[list_field] = cur
+            if person.get("events"):
+                existing.setdefault("events", []).extend(person["events"])
+            if person.get("media"):
+                existing.setdefault("media", []).extend(person["media"])
+            existing.setdefault("living", "unknown")
+            existing.setdefault("confidence", "user_reported")
+            existing.setdefault("events", [])
+            existing.setdefault("source_entries", [])
+            existing.setdefault("media", [])
+            people[pid] = existing
+            self.save_people(people)
+            return existing
+
         person["id"] = pid
         person.setdefault("living", "unknown")
         person.setdefault("confidence", "user_reported")
@@ -347,13 +383,88 @@ class ProjectStore:
         self.save_people(people)
         return person
 
-    def add_source(self, source: dict[str, Any]) -> dict[str, Any]:
+    def add_source(self, source: dict[str, Any], *, overwrite: bool = False) -> dict[str, Any]:
         sources = self.load_sources()
         sid = validate_safe_id(source.get("id") or next_prefixed_id(sources.keys(), "S"), "source_id")
+        if sid in sources and not overwrite:
+            existing = dict(sources[sid])
+            for k, v in source.items():
+                if k == "id":
+                    continue
+                if k == "lines" and isinstance(v, list):
+                    cur = list(existing.get("lines") or [])
+                    for ln in v:
+                        if ln and ln not in cur:
+                            cur.append(ln)
+                    existing["lines"] = cur
+                elif k == "coverage" and isinstance(v, dict) and v:
+                    cov = dict(existing.get("coverage") or {})
+                    cov.update({ck: cv for ck, cv in v.items() if cv not in (None, "")})
+                    existing["coverage"] = cov
+                elif v not in (None, "", []):
+                    existing[k] = v
+            sources[sid] = existing
+            self.save_sources(sources)
+            return existing
+
         source["id"] = sid
         sources[sid] = source
         self.save_sources(sources)
         return source
+
+    def add_event(self, person_id: str, event: dict[str, Any]) -> dict[str, Any]:
+        people = self.load_people()
+        if person_id not in people:
+            raise ValueError(f"Unknown person_id: {person_id}")
+        entries = self.load_entries()
+        ev_entries = list(event.get("source_entries") or [])
+        for eid in ev_entries:
+            if eid not in entries:
+                raise ValueError(f"Unknown entry_id in event: {eid}")
+
+        p = people[person_id]
+        events = p.setdefault("events", [])
+
+        def _norm_key(ev: dict[str, Any]) -> tuple[str, str, str, str, str]:
+            d = ev.get("date")
+            dkey = ""
+            if isinstance(d, dict):
+                dkey = str(d.get("value") or d.get("raw") or f"{d.get('from', '')}..{d.get('to', '')}").strip().lower()
+            elif d:
+                dkey = str(d).strip().lower()
+            return (
+                str(ev.get("category") or "").strip().lower(),
+                str(ev.get("type") or ev.get("gedcom_tag") or "").strip().lower(),
+                str(ev.get("value") or "").strip().lower(),
+                dkey,
+                str(ev.get("place") or "").strip().lower(),
+            )
+
+        target_key = _norm_key(event)
+        saved = event
+        for existing in events:
+            if isinstance(existing, dict) and _norm_key(existing) == target_key:
+                cur_refs = list(existing.get("source_entries") or [])
+                for eid in ev_entries:
+                    if eid not in cur_refs:
+                        cur_refs.append(eid)
+                existing["source_entries"] = cur_refs
+                if event.get("note") and not existing.get("note"):
+                    existing["note"] = event["note"]
+                if event.get("confidence"):
+                    existing["confidence"] = event["confidence"]
+                saved = existing
+                break
+        else:
+            events.append(event)
+
+        p_refs = p.setdefault("source_entries", [])
+        for eid in ev_entries:
+            if eid not in p_refs:
+                p_refs.append(eid)
+
+        self.save_people(people)
+        return saved
 
     def add_entry(self, entry: dict[str, Any]) -> dict[str, Any]:
         sources = self.load_sources()

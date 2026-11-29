@@ -139,14 +139,14 @@ li { margin: 3px 0; }
           "kind": "exact",
           "value": "1912"
         },
-        "place": "Novoe Selo"
+        "place": "Novoe Selo",
+        "source_entries": []
       },
       "burial": {},
       "events": [
         {
           "gedcom_tag": "OCCU",
           "type": "Occupation",
-          "note": "Peasant farmer",
           "source_entries": [
             "E-0001"
           ]
@@ -201,7 +201,8 @@ li { margin: 3px 0; }
           "kind": "estimated",
           "value": "1854"
         },
-        "place": "Nikolsky Parish"
+        "place": "Nikolsky Parish",
+        "source_entries": []
       },
       "death": {
         "date": {
@@ -210,7 +211,8 @@ li { margin: 3px 0; }
           "kind": "exact",
           "value": "1920"
         },
-        "place": "Novoe Selo"
+        "place": "Novoe Selo",
+        "source_entries": []
       },
       "burial": {},
       "events": [],
@@ -306,6 +308,16 @@ li { margin: 3px 0; }
     const notesHtml = (p.notes || []).length
       ? `<ul>${p.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>`
       : "";
+    const eventsHtml = (p.events || []).length
+      ? `<div class="section"><h3>Timeline &amp; Biography</h3><ul>${p.events.map(ev => {
+          const lbl = ev.type || ev.category || ev.gedcom_tag || "Event";
+          const val = ev.value ? ` · ${esc(ev.value)}` : "";
+          const dt = fmtEvent(ev) ? ` — ${esc(fmtEvent(ev))}` : "";
+          const note = ev.note ? ` (${esc(ev.note)})` : "";
+          const refs = (ev.source_entries || []).length ? ` <code>${esc(ev.source_entries.join(", "))}</code>` : "";
+          return `<li><b>${esc(lbl)}</b>${val}${dt}${note}${refs}</li>`;
+        }).join("")}</ul></div>`
+      : "";
     const mediaHtml = (p.media || []).length
       ? `<div class="section"><h3>Scans</h3><ul>${p.media.map(m => `<li><a href="${esc(m.path)}" target="_blank" rel="noopener">${esc(m.title || m.path)}</a></li>`).join("")}</ul></div>`
       : "";
@@ -321,6 +333,7 @@ li { margin: 3px 0; }
         <div><b>Spouse(s):</b> ${linkList(spouses)}</div>
         <div><b>Children:</b> ${linkList(children)}</div>
       </div>
+      ${eventsHtml}
       ${notesHtml ? `<div class="section"><h3>Notes</h3>${notesHtml}</div>` : ""}
       <div class="section"><h3>Cited Entries</h3>${citsHtml}</div>
       ${mediaHtml}

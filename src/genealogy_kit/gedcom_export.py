@@ -7,7 +7,27 @@ from typing import Any
 
 from . import __version__
 from .store import ProjectStore
-from .validate import entry_touches_living, is_living_or_unknown
+from .validate import entry_touches_living, event_touches_living, is_living_or_unknown
+
+STANDARD_EVENT_TAGS = {
+    "OCCU",
+    "RESI",
+    "EDUC",
+    "BAPM",
+    "CHR",
+    "IMMI",
+    "EMIG",
+    "RELI",
+    "PROP",
+    "GRAD",
+    "NATU",
+    "CENS",
+    "RETI",
+    "TITL",
+    "PROB",
+    "WILL",
+}
+ATTRIBUTE_VALUE_TAGS = {"OCCU", "EDUC", "TITL", "RELI", "PROP"}
 
 MAX_LINE_BYTES = 250  # Headroom under the 255-byte GEDCOM 5.5.1 limit (excluding CRLF)
 
@@ -214,8 +234,15 @@ def _emit_event(
 ) -> None:
     if is_custom:
         out.append("1 EVEN")
-        if event.get("type"):
-            out.extend(_wrap_gedcom_value(2, "TYPE", str(event["type"]), allow_conc=False))
+        ev_type = str(event.get("type") or event.get("category") or "").strip()
+        if event.get("value") and ev_type:
+            out.extend(_wrap_gedcom_value(2, "TYPE", f"{ev_type}: {event['value']}", allow_conc=False))
+        elif ev_type:
+            out.extend(_wrap_gedcom_value(2, "TYPE", ev_type, allow_conc=False))
+        elif event.get("value"):
+            out.extend(_wrap_gedcom_value(2, "TYPE", str(event["value"]), allow_conc=False))
+    elif tag in ATTRIBUTE_VALUE_TAGS and event.get("value"):
+        out.extend(_wrap_gedcom_value(1, tag, str(event["value"]), allow_conc=False))
     else:
         out.append(f"1 {tag}")
     dstr = format_gedcom_date(event.get("date"))
@@ -223,7 +250,7 @@ def _emit_event(
         out.extend(_wrap_gedcom_value(2, "DATE", dstr, allow_conc=False))
     if event.get("place"):
         out.extend(_wrap_gedcom_value(2, "PLAC", str(event["place"]), allow_conc=False))
-    if event.get("note"):
+    if event.get("note") and not public:
         out.extend(_wrap_gedcom_value(2, "NOTE", str(event["note"])))
     _emit_source_citations(2, event.get("source_entries", []), entries, people, out, used_sources, public=public)
 
@@ -287,15 +314,17 @@ def export_gedcom(store: ProjectStore, *, public: bool = False) -> str:
             elif sex == "X":
                 out.append("1 SEX U")
                 out.append("1 NOTE Gender recorded as X (mapped to U for GEDCOM 5.5.1 compatibility).")
-            if p.get("birth"):
+            if p.get("birth") and not (public and event_touches_living(p["birth"], entries, people)):
                 _emit_event("BIRT", p["birth"], entries, people, out, used_sources, public=public)
-            if p.get("death"):
+            if p.get("death") and not (public and event_touches_living(p["death"], entries, people)):
                 _emit_event("DEAT", p["death"], entries, people, out, used_sources, public=public)
-            if p.get("burial"):
+            if p.get("burial") and not (public and event_touches_living(p["burial"], entries, people)):
                 _emit_event("BURI", p["burial"], entries, people, out, used_sources, public=public)
             for ev in p.get("events", []):
+                if public and event_touches_living(ev, entries, people):
+                    continue
                 ev_tag = str(ev.get("gedcom_tag") or "EVEN").upper()
-                if ev_tag in ("OCCU", "RESI", "EDUC", "BAPM", "CHR", "IMMI", "EMIG"):
+                if ev_tag in STANDARD_EVENT_TAGS:
                     _emit_event(ev_tag, ev, entries, people, out, used_sources, public=public)
                 else:
                     _emit_event("EVEN", ev, entries, people, out, used_sources, is_custom=True, public=public)

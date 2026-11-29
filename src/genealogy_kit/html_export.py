@@ -7,7 +7,7 @@ import json
 from typing import Any
 
 from .store import ProjectStore
-from .validate import entry_touches_living, is_living_or_unknown
+from .validate import entry_touches_living, event_touches_living, extract_year, is_living_or_unknown
 
 
 def _display_name(person: dict[str, Any]) -> str:
@@ -117,6 +117,28 @@ def build_html_payload(store: ProjectStore, *, public: bool = False) -> dict[str
             if m.get("path") and (not public or (m["path"] not in living_media_paths and not str(m["path"]).startswith("/")))
         ]
 
+        def _sanitize_event(ev: dict[str, Any] | None) -> dict[str, Any]:
+            if not isinstance(ev, dict) or not ev:
+                return {}
+            if public and event_touches_living(ev, entries, people):
+                return {}
+            copy = dict(ev)
+            if public:
+                copy.pop("note", None)
+                copy["source_entries"] = [
+                    eid
+                    for eid in copy.get("source_entries", [])
+                    if eid in entries and not entry_touches_living(entries[eid], people)
+                ]
+            return copy
+
+        safe_events = [
+            sanitized
+            for sanitized in (_sanitize_event(ev) for ev in p.get("events", []))
+            if sanitized
+        ]
+        safe_events.sort(key=lambda ev: (extract_year(ev.get("date")) is None, extract_year(ev.get("date")) or 9999))
+
         out_people.append(
             {
                 "id": pid,
@@ -126,10 +148,10 @@ def build_html_payload(store: ProjectStore, *, public: bool = False) -> dict[str
                 "sex": p.get("sex", "U"),
                 "confidence": p.get("confidence", "hypothesis"),
                 "redacted": False,
-                "birth": p.get("birth") or {},
-                "death": p.get("death") or {},
-                "burial": p.get("burial") or {},
-                "events": p.get("events", []),
+                "birth": _sanitize_event(p.get("birth")),
+                "death": _sanitize_event(p.get("death")),
+                "burial": _sanitize_event(p.get("burial")),
+                "events": safe_events,
                 "notes": [] if public else p.get("bio_notes", []),
                 "citations": cits,
                 "media": safe_media,
@@ -315,6 +337,16 @@ li {{ margin: 3px 0; }}
     const notesHtml = (p.notes || []).length
       ? `<ul>${{p.notes.map(n => `<li>${{esc(n)}}</li>`).join("")}}</ul>`
       : "";
+    const eventsHtml = (p.events || []).length
+      ? `<div class="section"><h3>Timeline &amp; Biography</h3><ul>${{p.events.map(ev => {{
+          const lbl = ev.type || ev.category || ev.gedcom_tag || "Event";
+          const val = ev.value ? ` · ${{esc(ev.value)}}` : "";
+          const dt = fmtEvent(ev) ? ` — ${{esc(fmtEvent(ev))}}` : "";
+          const note = ev.note ? ` (${{esc(ev.note)}})` : "";
+          const refs = (ev.source_entries || []).length ? ` <code>${{esc(ev.source_entries.join(", "))}}</code>` : "";
+          return `<li><b>${{esc(lbl)}}</b>${{val}}${{dt}}${{note}}${{refs}}</li>`;
+        }}).join("")}}</ul></div>`
+      : "";
     const mediaHtml = (p.media || []).length
       ? `<div class="section"><h3>Scans</h3><ul>${{p.media.map(m => `<li><a href="${{esc(m.path)}}" target="_blank" rel="noopener">${{esc(m.title || m.path)}}</a></li>`).join("")}}</ul></div>`
       : "";
@@ -330,6 +362,7 @@ li {{ margin: 3px 0; }}
         <div><b>Spouse(s):</b> ${{linkList(spouses)}}</div>
         <div><b>Children:</b> ${{linkList(children)}}</div>
       </div>
+      ${{eventsHtml}}
       ${{notesHtml ? `<div class="section"><h3>Notes</h3>${{notesHtml}}</div>` : ""}}
       <div class="section"><h3>Cited Entries</h3>${{citsHtml}}</div>
       ${{mediaHtml}}

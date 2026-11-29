@@ -41,10 +41,15 @@ ID conventions: `P0001` (people), `F0001` (families), `L0001` (places), `S0001` 
 - `living`: `true | false | "unknown"` (`true` and `"unknown"` without a confirmed death are redacted in `--public` builds).
 - `confidence`: `fact | user_reported | probable | hypothesis | lead`.
 - `birth` / `death` / `burial`: `{date: DateObj, place: string, place_id?: LID, confirmed?: bool, note?, source_entries?: [EID]}`.
-- `events`: list of `{gedcom_tag, type, date, place, note, source_entries}`.
+- `events`: list of `{category, type, gedcom_tag, value?, date, place, note?, confidence?, source_entries}` (added via `genkit add-event`; `category` uses the fixed biographical facets: `residence`, `occupation`, `education`, `service`, `religion_community`, `property_legal`, `press`, `honors`, `migration`, `burial`, `media`, `associates`, or `other`; `note` and any event citing a living-touching entry are omitted on `--public` exports).
+- `bio_notes`: list of private local notes (omitted on `--public` exports; never use as a substitute for sourced `events`).
 - `families_as_child`, `families_as_spouse`: lists of `FID`.
 - `source_entries`: list of `EID`.
 - `media`: list of `{path, title}`.
+
+### Source (`data/sources.json -> sources.<SID>`)
+- `id`, `title`, `repository`, `call_number`, `url`, `access_mode`, `notes`.
+- Optional discovery fields: `status` (`candidate | in_use | exhausted | unavailable`), `kind` (`vital`, `census`, `directory`, `newspaper`, `institutional`, `museum`, `cemetery`, `photo`, `court`, ...), `coverage` (`{place?, from?, to?}`), `text_layer` (`fulltext | htr | indexed_catalog | image_only | offline`), `discovered_via`, `lines` (`[line_id]`).
 
 ### DateObj
 `{raw: "18 April 1871", calendar: "gregorian"|"julian"|"hebrew"|"hijri"|"french_republican"|string, kind: "exact"|"estimated"|"range"|"before"|"after"|"unknown", value?: "1871-04-18", from?: "...", to?: "..."}`
@@ -67,5 +72,5 @@ Separates a **specific record** from a multi-record image/volume:
 - `found_by`, `verified_by`, `verifier_notes`, `decision_rationale`, `superseded_by`.
 
 ### Search Row (`data/searches.jsonl`)
-One JSON line per search pass (including empty/blocked passes):
-`{id, timestamp, actor, line, question, source_id, source_label, query_variants, intended_range, covered_range, gaps: [{range, reason}], mode, outcome, matched_entries, next_step}`.
+One JSON line per search pass (including empty, blocked, and source-discovery passes):
+`{id, timestamp, actor, line, purpose?: "targeted"|"discovery"|"enrichment", person_id?, facet?, question, source_id, source_label, target_url?, query_variants, intended_range, covered_range, gaps: [{range, reason}], mode, outcome, matched_entries, found_source_ids?, minutes?, next_step}`.

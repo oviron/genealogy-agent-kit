@@ -47,6 +47,14 @@ Before browsing page images of any collection:
 2. Check for an **existing searchable text/OCR/HTR layer** (archive full-text search, national portal, indexed transcripts).
 3. Consult `reference/manuscript-reading.md` before scanning large unindexed volumes.
 
+## 3b. Source Discovery & Full-Life Biography (Beyond `packs/` and Vital Dates)
+
+Read `reference/discovery-and-biography.md` when starting a line, hitting a dead end, or enriching an identity-anchored ancestor. Core rules:
+- **Actively discover sources outside `packs/`:** on line start, empty ready queue, timebox stall, or any new anchor (city, employer, school, unit, parish), run a bounded **20–25 min Source Discovery** pass walking the custodian ladder (national → regional → municipal → workplace/university/church → digital libraries & press → museums/local history → cemeteries). Register candidate collections via `genkit add-source --status candidate --kind <kind>` and log with `genkit log-search --purpose discovery --outcome sources_found --found-source S0001`.
+- **Reconstruct the whole life, not just birth/death:** for deceased persons with anchored identity (`fact`/`user_reported`/`probable`), use `genkit coverage` to spot unsearched life facets (`residence`, `occupation`, `education`, `service`, `press`, `honors`, `property_legal`, `migration`, `burial`, `media`) and timeline gaps. Record sourced life facts via `genkit add-event --person PID --category <facet> --entry E-XXXX`.
+- **Capture the FAN club on every entry:** record witnesses, godparents, neighbors, and colleagues via `genkit add-entry --mention` (do not create stub `P-ID`s); use `genkit coverage --fan` to surface associates recurring in ≥2 entries.
+- **Strict separation:** never record general local history as a personal `fact`, never link a press/directory mention without ≥2 identifiers beyond the name (`link_basis`), and never enrich living/`unknown` persons.
+
 ## 4. Identity, Calendars & Evidence Standards
 
 Read `reference/proof-and-identity.md` whenever merging candidates, evaluating homonyms, converting non-Gregorian dates, or writing negative findings. Core invariants:
@@ -66,6 +74,7 @@ Read `reference/access-and-privacy.md` before automating browser access or expor
 
 ## On-Demand References & Regional Packs
 
+- `reference/discovery-and-biography.md` — Country-agnostic custodian ladder (Source Discovery beyond packs), 12 biographical facets, press/two-identifier rule, and FAN club workflow.
 - `reference/proof-and-identity.md` — GPS 5 elements, homonym traps, calendars, negative-search bounds.
 - `reference/manuscript-reading.md` — Book mapping, binary search, context firewall, strip/crop & HTR/vision pilot protocol.
 - `reference/access-and-privacy.md` — Site availability checklist, ToS compliance, living-person redaction, human batching.

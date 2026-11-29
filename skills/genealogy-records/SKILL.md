@@ -29,12 +29,18 @@ genkit next --project ./my-tree
 genkit board-update --project ./my-tree --line line-a --push-step "Step 1" --push-step "Step 2"
 genkit board-update --project ./my-tree --line line-a --remove-step "Step 1" --remove-step "Step 2"
 
-# 2. Record a source and a specific extracted record entry (never conflate film with entry!)
-genkit add-source --project ./my-tree --title "Civil Register 1871" --repository "Regional Archive" --call-number "Coll. 1, Vol. 2, Item 3"
-genkit add-entry --project ./my-tree --source-id S0001 --kind marriage --leaf "14v" --image 38 --entry-no "10" --date "1871-04-18" --calendar gregorian --transcript "..." --actor judge
+# 2. Register sources (including discovered candidates), extract entries with FAN mentions, and add sourced life events
+genkit add-source --project ./my-tree --title "City Trade Directory 1912" --kind directory --status candidate --repository "Municipal Library" --coverage-place "Sample Town" --coverage-from 1912 --coverage-to 1912 --discovered-via catalog --line line-a
+genkit add-entry --project ./my-tree --source-id S0001 --kind directory --leaf "p. 44" --date "1912" --transcript "..." --mention "subject|Ivan Petrov|P0001||Main St 12|address+patronymic" --mention "neighbor|Petr Sidorov|||Main St 12" --actor judge
+genkit add-event --project ./my-tree --person P0001 --category occupation --value "Master blacksmith" --date "1912" --place "Sample Town" --entry E-0001
+genkit add-event --project ./my-tree --person P0001 --category residence --value "Main St, 12" --date "1912" --place "Sample Town" --entry E-0001
 
-# 3. Record every search pass — including empty results, gaps, and optional --minutes (updates board timers and flags over_timebox!)
-genkit log-search --project ./my-tree --actor scout --line line-a --question "Marriage 1870-1875" --source-id S0001 --intended-range "1-80" --covered-range "1-38,40-80" --gap "39:illegible" --mode manual_eyes --outcome matches --matched E-0001 --minutes 15
+# 3. Record every search pass — targeted, discovery (`sources_found`), or enrichment (`--person`/`--facet`) + `--minutes`
+genkit log-search --project ./my-tree --actor scout --line line-a --purpose discovery --question "Directories & press for Sample Town 1900-1925" --target-url "https://library.example/catalog" --mode catalog_only --outcome sources_found --found-source S0001 --minutes 15
+genkit log-search --project ./my-tree --actor scout --line line-a --purpose enrichment --person P0001 --facet press --question "Local press 1910-1920" --source-id S0001 --covered-range "1910-1920" --mode fulltext_index --outcome empty --minutes 10
+
+# 3b. Inspect biographical facet coverage, timeline gaps, unexploited candidate sources, and recurring FAN associates (local only)
+genkit coverage --project ./my-tree --line line-a --fan --json
 
 # 4. Stage authorized local frames -> checks gaps & MD5 duplicates, stitches strips, logs search automatically
 genkit intake --project ./my-tree --input-dir ./inbox/batch1 --source-id S0001 --line line-a --question "Births 1883" --expected-start 100 --expected-end 125 --make-strips

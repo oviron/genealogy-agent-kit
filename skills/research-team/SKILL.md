@@ -44,10 +44,13 @@ Agents have no wall clock. Trigger a short sync (≤10 lines) on concrete **even
 3. A line hits its timebox (`genkit next` flags rotation).
 4. Access changes (user completes login batch, portal drops session, paywall opens).
 5. Before promoting any high-stakes claim (`parentage`, `identity`, `death`, `negative_search`).
+6. A line appears in `lines_needing_queue_prep` or hits a dead end → dispatch a bounded **Source Discovery Sweep** (outside `packs/`).
+7. A key deceased ancestor's identity is accepted (or a new anchor like workplace/address appears) → check `genkit coverage` and queue a **Biographical Enrichment Sweep**.
 
 ## 5. Verification & Brainstorm Discipline
 
 - **Brainstorm separately, then collide:** at line start or deadlock, Judge and Partner each propose 2 competing hypotheses + 1 decisive test independently, then critique where the other's hypothesis breaks. Pick one 15–30 min test.
+- **Red-team coverage:** periodically hand `genkit coverage --fan` to the Partner to ask which custodian levels (press, directories, institutional, museums, cemeteries) and biographical facets were never tried, and which recurring FAN associates can crack a brick wall.
 - **Independent gate (`verified_by != found_by`):** before accepting high-stakes claims, the Partner checks the primary entry, column header, and identity markers (for negative searches: range bounds, gaps, and control frames). Disagreements stay recorded on `H-0001.json` with both rationales.
 - **Two reads of one image ≠ two independent sources:** corroboration requires records of independent provenance.
 - **Never wait idle:** while Partner or Scouts run, the Judge works an independent track or prepares the next queue.

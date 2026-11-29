@@ -12,6 +12,7 @@ from typing import Any
 
 from .adapters import install_claude_adapter, run_doctor
 from .board import recommend_next, upsert_line
+from .coverage import BIO_FACETS, FACET_TO_GEDCOM, build_coverage_report
 from .gedcom_export import export_gedcom, validate_gedcom_text
 from .html_export import export_html
 from .importers import import_gedcom, import_scans
@@ -226,8 +227,73 @@ def _cmd_add_person(args: argparse.Namespace) -> int:
         }
         if args.living == "unknown":
             person["living"] = False
+    if args.burial_date or args.burial_place:
+        person["burial"] = {
+            **({"date": {"raw": args.burial_date, "calendar": args.calendar, "kind": "exact", "value": args.burial_date}} if args.burial_date else {}),
+            **({"place": args.burial_place} if args.burial_place else {}),
+        }
+        if args.living == "unknown":
+            person["living"] = False
     saved = store.add_person(person)
     _maybe_log(store, "cli_add_person", t0=t0, meta={"confidence": saved.get("confidence")})
+    _emit(saved, args.json)
+    return 0
+
+
+def _cmd_add_event(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
+    store = ProjectStore(Path(args.project))
+    if args.from_json:
+        event = json.loads(Path(args.from_json).read_text(encoding="utf-8"))
+        person_id = args.person or event.pop("person_id", None)
+        if not person_id:
+            raise ValueError("Specify --person or include person_id in --from-json")
+    else:
+        person_id = args.person
+        if not person_id:
+            raise ValueError("--person is required")
+        if not args.category and not args.type:
+            raise ValueError("Provide --category (biographical facet) or --type")
+        conf = args.confidence or "fact"
+        entry_refs = list(args.entry or [])
+        if conf != "user_reported" and not entry_refs:
+            raise ValueError("Biographical events require at least one --entry E-XXXX (unless --confidence user_reported)")
+        date_obj: dict[str, Any] = {}
+        if args.date_from or args.date_to:
+            date_obj = {
+                "raw": f"{args.date_from or '?'}..{args.date_to or '?'}",
+                "calendar": args.calendar,
+                "kind": "range",
+                **({"from": args.date_from} if args.date_from else {}),
+                **({"to": args.date_to} if args.date_to else {}),
+            }
+        elif args.date:
+            date_obj = {
+                "raw": args.date,
+                "calendar": args.calendar,
+                "kind": args.date_kind or "exact",
+                "value": args.date,
+            }
+        category = (args.category or "").strip().lower()
+        ged_tag = (args.gedcom_tag or FACET_TO_GEDCOM.get(category, "EVEN")).upper()
+        event = {
+            **({"category": category} if category else {}),
+            "type": args.type or category or ged_tag,
+            "gedcom_tag": ged_tag,
+            **({"value": args.value} if args.value else {}),
+            **({"date": date_obj} if date_obj else {}),
+            **({"place": args.place} if args.place else {}),
+            **({"note": args.note} if args.note else {}),
+            "confidence": conf,
+            "source_entries": entry_refs,
+        }
+    saved = store.add_event(person_id, event)
+    _maybe_log(
+        store,
+        "cli_add_event",
+        t0=t0,
+        meta={"category": saved.get("category") or saved.get("type", ""), "cited": len(saved.get("source_entries") or [])},
+    )
     _emit(saved, args.json)
     return 0
 
@@ -235,20 +301,80 @@ def _cmd_add_person(args: argparse.Namespace) -> int:
 def _cmd_add_source(args: argparse.Namespace) -> int:
     t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
-    src: dict[str, Any] = {
-        "title": args.title,
-        "repository": args.repository or "",
-        "call_number": args.call_number or "",
-        "url": args.url or "",
-        "access_mode": args.access_mode or "open",
-        "notes": args.notes or "",
-    }
+    existing_sources = store.load_sources()
+    if not args.title and not (args.id and args.id in existing_sources):
+        raise ValueError("--title is required when registering a new source")
+    src: dict[str, Any] = {}
     if args.id:
         src["id"] = args.id
+    if args.title:
+        src["title"] = args.title
+    if args.repository is not None:
+        src["repository"] = args.repository
+    elif not (args.id and args.id in existing_sources):
+        src["repository"] = ""
+    if args.call_number is not None:
+        src["call_number"] = args.call_number
+    elif not (args.id and args.id in existing_sources):
+        src["call_number"] = ""
+    if args.url is not None:
+        src["url"] = args.url
+    elif not (args.id and args.id in existing_sources):
+        src["url"] = ""
+    if args.access_mode is not None:
+        src["access_mode"] = args.access_mode
+    elif not (args.id and args.id in existing_sources):
+        src["access_mode"] = "open"
+    if args.notes is not None:
+        src["notes"] = args.notes
+    elif not (args.id and args.id in existing_sources):
+        src["notes"] = ""
+    if args.status:
+        src["status"] = args.status
+    if args.kind:
+        src["kind"] = args.kind
+    if args.text_layer:
+        src["text_layer"] = args.text_layer
+    if args.discovered_via:
+        src["discovered_via"] = args.discovered_via
+    if args.line:
+        src["lines"] = list(args.line)
+    if args.coverage_place or args.coverage_from or args.coverage_to:
+        src["coverage"] = {
+            **({"place": args.coverage_place} if args.coverage_place else {}),
+            **({"from": args.coverage_from} if args.coverage_from else {}),
+            **({"to": args.coverage_to} if args.coverage_to else {}),
+        }
     saved = store.add_source(src)
-    _maybe_log(store, "cli_add_source", t0=t0, meta={"access_mode": saved.get("access_mode")})
+    _maybe_log(
+        store,
+        "cli_add_source",
+        t0=t0,
+        meta={"access_mode": saved.get("access_mode"), "status": saved.get("status", "in_use"), "kind": saved.get("kind", "")},
+    )
     _emit(saved, args.json)
     return 0
+
+
+def _parse_mention_spec(spec: str, idx: int) -> dict[str, Any]:
+    """Parse 'role|name_as_written|person_id?|age?|place?|link_basis?' into a mention dict."""
+    parts = [p.strip() for p in spec.split("|")]
+    if len(parts) < 2 or not parts[0] or not parts[1]:
+        raise ValueError(f"Invalid --mention '{spec}'. Expected 'role|name_as_written[|person_id|age|place|link_basis]'.")
+    m: dict[str, Any] = {
+        "id": f"M{idx}",
+        "role": parts[0],
+        "name_as_written": parts[1],
+    }
+    if len(parts) > 2 and parts[2]:
+        m["person_id"] = parts[2]
+    if len(parts) > 3 and parts[3]:
+        m["age_reported"] = parts[3]
+    if len(parts) > 4 and parts[4]:
+        m["place_as_written"] = parts[4]
+    if len(parts) > 5 and parts[5]:
+        m["link_basis"] = parts[5]
+    return m
 
 
 def _cmd_add_entry(args: argparse.Namespace) -> int:
@@ -269,18 +395,26 @@ def _cmd_add_entry(args: argparse.Namespace) -> int:
             citation["entry_no"] = args.entry_no
         if args.url:
             citation["url"] = args.url
+        mentions = [_parse_mention_spec(spec, idx) for idx, spec in enumerate(args.mention or [], start=1)]
         payload = {
             "source_id": args.source_id,
             "kind": args.kind,
             "citation": citation,
             "date": {"raw": args.date, "calendar": args.calendar, "kind": "exact", "value": args.date} if args.date else {},
             "transcript": args.transcript or "",
+            "mentions": mentions,
             "extracted_by": args.actor or "",
         }
         if args.id:
             payload["id"] = args.id
     saved = store.add_entry(payload)
-    _maybe_log(store, "cli_add_entry", t0=t0, actor=saved.get("extracted_by", ""), meta={"kind": saved.get("kind")})
+    _maybe_log(
+        store,
+        "cli_add_entry",
+        t0=t0,
+        actor=saved.get("extracted_by", ""),
+        meta={"kind": saved.get("kind"), "mentions": len(saved.get("mentions") or [])},
+    )
     _emit(saved, args.json)
     return 0
 
@@ -411,10 +545,19 @@ def _cmd_log_search(args: argparse.Namespace) -> int:
         else:
             rng, reason = g, "unspecified"
         gaps.append({"range": rng.strip(), "reason": reason.strip()})
+    found_sources = list(args.found_source or [])
+    if args.outcome == "sources_found":
+        if not found_sources:
+            raise ValueError("outcome='sources_found' requires at least one --found-source S-ID")
+        known_sources = store.load_sources()
+        for fsid in found_sources:
+            if fsid not in known_sources:
+                raise ValueError(f"Unknown --found-source '{fsid}'; register it via `genkit add-source` first")
     search_payload: dict[str, Any] = {
         "actor": args.actor,
         "line": args.line,
         "question": args.question,
+        "purpose": args.purpose or ("discovery" if args.outcome == "sources_found" else "targeted"),
         "source_id": args.source_id or "",
         "source_label": args.source_label or "",
         "query_variants": args.query or [],
@@ -426,6 +569,14 @@ def _cmd_log_search(args: argparse.Namespace) -> int:
         "matched_entries": args.matched or [],
         "next_step": args.next_step or "",
     }
+    if args.person:
+        search_payload["person_id"] = args.person
+    if args.facet:
+        search_payload["facet"] = args.facet
+    if args.target_url:
+        search_payload["target_url"] = args.target_url
+    if found_sources:
+        search_payload["found_source_ids"] = found_sources
     updated_line: dict[str, Any] | None = None
     if args.minutes is not None and args.minutes > 0:
         search_payload["minutes"] = args.minutes
@@ -446,11 +597,37 @@ def _cmd_log_search(args: argparse.Namespace) -> int:
         meta={
             "mode": args.mode,
             "outcome": args.outcome,
+            "purpose": search_payload["purpose"],
             "gaps": len(gaps),
             **({"minutes": args.minutes} if args.minutes is not None and args.minutes > 0 else {}),
         },
     )
     _emit(emit_payload, args.json)
+    return 0
+
+
+def _cmd_coverage(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
+    store = ProjectStore(Path(args.project))
+    rep = build_coverage_report(
+        store,
+        person_id=args.person,
+        line_id=args.line,
+        include_fan=args.fan,
+        gap_years=args.gap_years,
+    )
+    _maybe_log(
+        store,
+        "cli_coverage",
+        t0=t0,
+        line=args.line or "",
+        meta={
+            "people": rep["people_covered"],
+            "unexploited_candidates": len(rep["unexploited_candidate_sources"]),
+            "fan_clusters": len(rep["fan_recurring_associates"]),
+        },
+    )
+    _emit(rep, args.json)
     return 0
 
 
@@ -703,7 +880,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--touch", action="store_true")
     s.set_defaults(func=_cmd_board_update)
 
-    s = sub.add_parser("add-person", help="Add or update a person in canonical data/people.json")
+    s = sub.add_parser("add-person", help="Add or merge-update a person in canonical data/people.json")
     _add_proj(s)
     s.add_argument("--id")
     s.add_argument("--given")
@@ -717,19 +894,48 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--birth-place")
     s.add_argument("--death-date")
     s.add_argument("--death-place")
+    s.add_argument("--burial-date")
+    s.add_argument("--burial-place")
     s.add_argument("--calendar", default="gregorian")
     s.add_argument("--note")
     s.set_defaults(func=_cmd_add_person)
 
-    s = sub.add_parser("add-source", help="Register a source in canonical data/sources.json")
+    s = sub.add_parser("add-event", help="Add a sourced biographical event (residence, occupation, education, press, service, etc.) to a person")
+    _add_proj(s)
+    s.add_argument("--from-json", help="Load event JSON from file")
+    s.add_argument("--person", help="Target person ID (e.g. P0001)")
+    s.add_argument("--category", choices=list(BIO_FACETS) + ["other"], help="Biographical facet category")
+    s.add_argument("--type", help="Human-readable event label (defaults to category)")
+    s.add_argument("--gedcom-tag", help="Optional explicit GEDCOM 5.5.1 tag (RESI, OCCU, EDUC, RELI, PROP, IMMI, EMIG, EVEN, ...)")
+    s.add_argument("--value", help="Attribute value (e.g. occupation title, school name, award name, street address)")
+    s.add_argument("--date", help="Event date (YYYY or YYYY-MM-DD)")
+    s.add_argument("--date-kind", choices=["exact", "estimated", "before", "after"], default="exact")
+    s.add_argument("--date-from", help="Range start date")
+    s.add_argument("--date-to", help="Range end date")
+    s.add_argument("--calendar", default="gregorian")
+    s.add_argument("--place")
+    s.add_argument("--note", help="Private local note (omitted on --public exports)")
+    s.add_argument("--confidence", choices=["fact", "user_reported", "probable", "hypothesis", "lead"], default="fact")
+    s.add_argument("--entry", action="append", help="Supporting E-XXXX entry ID (repeatable; required unless confidence=user_reported)")
+    s.set_defaults(func=_cmd_add_event)
+
+    s = sub.add_parser("add-source", help="Register or merge-update a source (including discovered candidate repositories) in data/sources.json")
     _add_proj(s)
     s.add_argument("--id")
-    s.add_argument("--title", required=True)
+    s.add_argument("--title", help="Source/collection title (required for new sources)")
     s.add_argument("--repository")
     s.add_argument("--call-number")
     s.add_argument("--url")
-    s.add_argument("--access-mode", default="open")
+    s.add_argument("--access-mode")
     s.add_argument("--notes")
+    s.add_argument("--status", choices=["candidate", "in_use", "exhausted", "unavailable"], help="Discovery/exploitation lifecycle state")
+    s.add_argument("--kind", help="Record family (e.g. vital, census, directory, newspaper, institutional, museum, cemetery, photo, court)")
+    s.add_argument("--coverage-place", help="Geographic scope of the source")
+    s.add_argument("--coverage-from", help="Start year/date of coverage")
+    s.add_argument("--coverage-to", help="End year/date of coverage")
+    s.add_argument("--text-layer", choices=["fulltext", "htr", "indexed_catalog", "image_only", "offline"], help="Searchability layer")
+    s.add_argument("--discovered-via", help="How this source was discovered (catalog, bibliography, local_history, pack, user)")
+    s.add_argument("--line", action="append", help="Relevant research line ID (repeatable)")
     s.set_defaults(func=_cmd_add_source)
 
     s = sub.add_parser("add-entry", help="Add a source record entry card under data/entries/")
@@ -747,6 +953,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--date")
     s.add_argument("--calendar", default="gregorian")
     s.add_argument("--transcript")
+    s.add_argument("--mention", action="append", help="Verbatim mention 'role|name_as_written[|person_id|age|place|link_basis]' (repeatable)")
     s.add_argument("--actor")
     s.set_defaults(func=_cmd_add_entry)
 
@@ -795,23 +1002,36 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--add-evidence-against", action="append")
     s.set_defaults(func=_cmd_verify_hypothesis)
 
-    s = sub.add_parser("log-search", help="Append a GPS coverage row to data/searches.jsonl")
+    s = sub.add_parser("log-search", help="Append a GPS coverage or source-discovery row to data/searches.jsonl")
     _add_proj(s)
     s.add_argument("--actor", required=True)
     s.add_argument("--line", required=True)
     s.add_argument("--question", required=True)
+    s.add_argument("--purpose", choices=["targeted", "discovery", "enrichment"], help="Search purpose (default: targeted, or discovery on sources_found)")
+    s.add_argument("--person", help="Optional person ID (e.g. P0001) for biographical enrichment tracking")
+    s.add_argument("--facet", choices=list(BIO_FACETS) + ["other"], help="Optional biographical facet searched")
     s.add_argument("--source-id")
     s.add_argument("--source-label")
+    s.add_argument("--target-url", help="Catalog/portal URL probed during discovery or search")
     s.add_argument("--query", action="append")
     s.add_argument("--intended-range")
     s.add_argument("--covered-range")
     s.add_argument("--gap", action="append", help="Gap in format 'range:reason', e.g. '203:missing_frame'")
     s.add_argument("--mode", choices=["manual_eyes", "vision_reader", "htr", "fulltext_index", "catalog_only", "api_curl", "intake_staged"], required=True)
-    s.add_argument("--outcome", choices=["matches", "empty", "homonyms_only", "access_blocked", "partial", "staged"], required=True)
+    s.add_argument("--outcome", choices=["matches", "empty", "homonyms_only", "access_blocked", "partial", "staged", "sources_found"], required=True)
     s.add_argument("--matched", action="append")
+    s.add_argument("--found-source", action="append", help="Discovered source ID(s) S0001.. when outcome=sources_found (repeatable)")
     s.add_argument("--next-step")
-    s.add_argument("--minutes", type=int, help="Optional duration in minutes; also increments board line timers and touches last_meaningful_at")
+    s.add_argument("--minutes", type=int, help="Optional duration in minutes; also increments board line timers and flags over_timebox")
     s.set_defaults(func=_cmd_log_search)
+
+    s = sub.add_parser("coverage", help="Local audit of biographical facets, timeline gaps, unexploited candidate sources, and recurring FAN associates")
+    _add_proj(s)
+    s.add_argument("--person", help="Focus on a single person ID (e.g. P0001)")
+    s.add_argument("--line", help="Focus on a single research line ID")
+    s.add_argument("--fan", action="store_true", help="Include recurring unlinked FAN co-mentions across entries")
+    s.add_argument("--gap-years", type=int, default=10, help="Highlight timeline gaps >= N years (default: 10)")
+    s.set_defaults(func=_cmd_coverage)
 
     s = sub.add_parser("log-friction", help="Record a 1-line privacy-safe process observation for later kit upgrades")
     _add_proj(s)

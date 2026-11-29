@@ -91,8 +91,15 @@ def summarize_telemetry(store: ProjectStore, *, since: str | None = None) -> dic
 
     search_by_mode = collections.Counter(s.get("mode", "unknown") for s in searches)
     search_by_outcome = collections.Counter(s.get("outcome", "unknown") for s in searches)
+    search_by_purpose = collections.Counter(s.get("purpose", "targeted") for s in searches)
     search_by_line = collections.Counter(s.get("line", "unassigned") for s in searches)
     searches_with_gaps = sum(1 for s in searches if s.get("gaps"))
+    total_search_minutes = sum(int(s.get("minutes", 0) or 0) for s in searches)
+    discovery_minutes = sum(
+        int(s.get("minutes", 0) or 0)
+        for s in searches
+        if s.get("purpose") == "discovery" or s.get("outcome") == "sources_found"
+    )
 
     hyp_by_status = collections.Counter(h.get("status", "open") for h in hyps.values())
     independent_verified = sum(
@@ -133,6 +140,8 @@ def summarize_telemetry(store: ProjectStore, *, since: str | None = None) -> dic
             "with_gaps": searches_with_gaps,
             "by_mode": dict(search_by_mode),
             "by_outcome": dict(search_by_outcome),
+            "by_purpose": dict(search_by_purpose),
+            "discovery_minutes_share": round(discovery_minutes / total_search_minutes, 3) if total_search_minutes > 0 else 0.0,
         },
         "hypotheses": {
             "total": len(hyps),

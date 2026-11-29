@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
 
 from .store import RESERVED_IDS, SAFE_ID_RE, ProjectStore
@@ -12,6 +14,7 @@ VALID_CLAIM_KINDS = {"parentage", "identity", "death", "negative_search", "marri
 VALID_CONFIDENCE = {"fact", "user_reported", "probable", "hypothesis", "lead"}
 VALID_HYPOTHESIS_STATUS = {"open", "accepted", "rejected", "superseded", "unresolved"}
 NON_EXHAUSTIVE_MODES = {"vision_reader", "htr", "fulltext_index", "catalog_only", "intake_staged"}
+_YEAR_RE = re.compile(r"\b(1\d{3}|20\d{2})\b")
 
 
 @dataclass
@@ -56,11 +59,65 @@ def is_living_or_unknown(person: dict[str, Any]) -> bool:
     return not has_confirmed_death(person)
 
 
-def entry_touches_living(entry: dict[str, Any], people: dict[str, dict[str, Any]]) -> bool:
-    """Conservatively report True if an entry mentions any living/unknown person."""
+def extract_year(date_obj: Any) -> int | None:
+    """Extract a 4-digit year from a DateObj or raw date string, if present."""
+    if not date_obj:
+        return None
+    if isinstance(date_obj, dict):
+        for key in ("value", "from", "to", "raw"):
+            val = date_obj.get(key)
+            if val:
+                m = _YEAR_RE.search(str(val))
+                if m:
+                    return int(m.group(1))
+        return None
+    m = _YEAR_RE.search(str(date_obj))
+    return int(m.group(1)) if m else None
+
+
+def entry_touches_living(
+    entry: dict[str, Any],
+    people: dict[str, dict[str, Any]],
+    *,
+    privacy_cutoff_years: int = 100,
+    current_year: int | None = None,
+    check_recent_unlinked: bool = True,
+) -> bool:
+    """Conservatively report True if an entry mentions any living/unknown person or recent unlinked third party."""
+    has_unlinked_mention = False
     for m in entry.get("mentions", []):
         pid = m.get("person_id")
-        if pid and pid in people and is_living_or_unknown(people[pid]):
+        if pid and pid in people:
+            if is_living_or_unknown(people[pid]):
+                return True
+        elif m.get("name_as_written"):
+            has_unlinked_mention = True
+
+    if check_recent_unlinked and has_unlinked_mention and not entry.get("public_safe"):
+        yr = extract_year(entry.get("date"))
+        ref_year = current_year if current_year is not None else datetime.now(timezone.utc).year
+        if yr is not None and yr > ref_year - privacy_cutoff_years:
+            return True
+    return False
+
+
+def event_touches_living(
+    event: dict[str, Any],
+    entries: dict[str, dict[str, Any]],
+    people: dict[str, dict[str, Any]],
+    *,
+    privacy_cutoff_years: int = 100,
+    current_year: int | None = None,
+) -> bool:
+    """Return True if any entry cited by this event touches a living/unknown person."""
+    for eid in event.get("source_entries", []):
+        e = entries.get(eid)
+        if e and entry_touches_living(
+            e,
+            people,
+            privacy_cutoff_years=privacy_cutoff_years,
+            current_year=current_year,
+        ):
             return True
     return False
 
@@ -119,6 +176,26 @@ def validate_project(store: ProjectStore, strict_files: bool = False) -> list[Va
         for idx, ev in enumerate(p.get("events", [])):
             if isinstance(ev, dict):
                 _check_entry_refs(ev.get("source_entries", []), entries, f"{pid}.events[{idx}]", issues)
+                if not ev.get("source_entries"):
+                    ev_conf = str(ev.get("confidence") or "").strip().lower()
+                    if ev_conf == "fact":
+                        issues.append(
+                            ValidationIssue(
+                                "error",
+                                "EVENT_WITHOUT_SOURCE",
+                                f"{pid}.events[{idx}]",
+                                "Event marked confidence='fact' must cite at least one source_entry.",
+                            )
+                        )
+                    elif ev_conf != "user_reported":
+                        issues.append(
+                            ValidationIssue(
+                                "warning",
+                                "EVENT_WITHOUT_SOURCE",
+                                f"{pid}.events[{idx}]",
+                                "Biographical event has no cited source_entry.",
+                            )
+                        )
 
         if p.get("living") == "unknown" and not has_confirmed_death(p):
             issues.append(
@@ -305,11 +382,26 @@ def validate_project(store: ProjectStore, strict_files: bool = False) -> list[Va
                                 )
                             )
 
-    # 6. Searches log hygiene
+    # 6. Searches log hygiene & source discovery tracking
+    searched_source_ids: set[str] = set()
     for row in searches:
         sid = row.get("id", "SRCH-?")
-        if row.get("source_id") and row["source_id"] not in sources:
-            issues.append(ValidationIssue("error", "BROKEN_SOURCE_REF", sid, f"Search references missing source '{row['source_id']}'."))
+        if row.get("source_id"):
+            searched_source_ids.add(row["source_id"])
+            if row["source_id"] not in sources:
+                issues.append(ValidationIssue("error", "BROKEN_SOURCE_REF", sid, f"Search references missing source '{row['source_id']}'."))
+        for fsid in row.get("found_source_ids") or []:
+            if fsid not in sources:
+                issues.append(ValidationIssue("error", "BROKEN_SOURCE_REF", sid, f"Discovery search references missing found_source '{fsid}'."))
+        if row.get("outcome") == "sources_found" and not (row.get("found_source_ids") or []):
+            issues.append(
+                ValidationIssue(
+                    "error",
+                    "DISCOVERY_WITHOUT_SOURCE",
+                    sid,
+                    "Search with outcome='sources_found' must reference at least one registered source via found_source_ids.",
+                )
+            )
         if row.get("outcome") == "empty":
             if not row.get("mode"):
                 issues.append(ValidationIssue("error", "EMPTY_SEARCH_NO_MODE", sid, "Empty search log row must specify 'mode'."))
@@ -322,6 +414,17 @@ def validate_project(store: ProjectStore, strict_files: bool = False) -> list[Va
                         "Empty search log row must record covered_range or query_variants.",
                     )
                 )
+
+    for src_id, src in sources.items():
+        if src.get("status") == "candidate" and src_id not in searched_source_ids:
+            issues.append(
+                ValidationIssue(
+                    "warning",
+                    "CANDIDATE_SOURCE_UNSEARCHED",
+                    src_id,
+                    f"Discovered candidate source '{src.get('title', src_id)}' has no search pass logged yet.",
+                )
+            )
 
     # 7. Anti-tunneling board check
     timebox = int(board.get("timebox_minutes", 60))

@@ -98,3 +98,53 @@ Mode: READ-ONLY. You have no prior context from the primary session; judge stric
 
 (Judge records `verified_by: "clean-context-review"` distinct from `found_by: "primary-session"`.)
 ```
+
+---
+
+## 5. Source Discovery Sweep Brief (Beyond `packs/`)
+
+```markdown
+# Task T-0001 — Source Discovery Sweep for <line> (<place>, <era>)
+Mode: READ-ONLY (Open Scout / Partner). Budget: 20–25 min.
+Workspace: <abs path>. Read ONLY: `BOARD.md`, `data/sources.json`, and lines for `<line>` in `data/searches.jsonl`. Do NOT repeat already-checked portals.
+
+## Anchor
+- Place (current + historical names & jurisdictions): <...>
+- Period & social/institutional role: <e.g. 1910–1945, factory worker / railway clerk / merchant / student>
+- Question: What surviving collections *outside* our already-checked packs could record this person's life, work, address, press mentions, photos, or burial?
+
+## Scope & Rules
+- Search for **record creators & custodians** (municipal/regional/institutional/university/factory archives, digitized newspapers, city/trade directories, regional digital libraries, museums/local history, cemetery databases, photo archives) — NOT generic name-only web searches.
+- Check at least 1 custodian/database outside `packs/`.
+- Public catalogs & open web only; no paywall/captcha bypass, no leaked databases, no living-person PII.
+- Stop after 3–8 strong candidates OR 2 consecutive empty probes.
+
+## Output (return in reply; Judge registers via `genkit add-source --status candidate`)
+1. **Top candidate to open first** (custodian, URL/call number, access mode, exact next step).
+2. Candidate table: `Title | Kind | Custodian | URL/Call Number | Coverage (place/years) | Text Layer | Access | Why Relevant | Next Step`.
+3. Checked & empty/blocked catalogs (exact URL + error/scope) for `genkit log-search --purpose discovery`.
+```
+
+---
+
+## 6. Biographical Enrichment Sweep Brief (Full-Life Reconstruction)
+
+```markdown
+# Task T-0001 — Biographical Enrichment for <P-ID> (<Name>, <birth–death>)
+Mode: READ-ONLY (Open Scout / Partner). Only for deceased, identity-anchored persons (`fact`/`user_reported`/`probable`).
+Workspace: <abs path>. Read ONLY: `genkit coverage --person <P-ID> --fan`, `data/people.json` (entry for `<P-ID>`), and relevant `searches.jsonl` rows.
+
+## Target Gaps (Pick 1–2 Concrete Facets)
+- Unsearched facets or timeline gap: <e.g. occupation & press 1925–1940; residence in City X>
+- Known anchors to distinguish homonyms: <exact patronymic/middle name, birth year, spouse/parents, known address, profession, FAN associates>
+
+## Rules
+- Require ≥2 independent identifiers beyond the name before claiming a press/directory hit belongs to `<P-ID>` (state `link_basis`); otherwise mark `homonyms_only` or propose an `identity` hypothesis.
+- Separate attested personal facts from general local/institutional context (never claim factory history proves employment).
+- Record every named associate/witness/colleague verbatim for `add-entry --mention`.
+
+## Output (return in reply; Judge records via `genkit add-entry` + `genkit add-event`)
+1. Verified biographical leads: `Facet | Value | Date | Place | Source/URL | Verbatim Excerpt | Link Basis (≥2 traits) | FAN Mentions`.
+2. Ambiguous/homonym hits (kept out of canonical events).
+3. Empty/blocked queries (exact strings & scope) for `genkit log-search --purpose enrichment --person <P-ID> --facet <facet>`.
+```

@@ -1,6 +1,6 @@
 0 HEAD
 1 SOUR GENKIT
-2 VERS 0.2.2
+2 VERS 0.3.0
 2 NAME Genealogy Agent Kit
 1 SUBM @SUBM1@
 1 GEDC
@@ -29,7 +29,6 @@
 2 DATE @#DJULIAN@ 1912
 2 PLAC Novoe Selo
 1 OCCU
-2 NOTE Peasant farmer
 2 SOUR @S0001@
 3 PAGE [E-0001] film 000000001, item 2, leaf 14v, image 38, entry 10
 1 NOTE Confidence: [fact]

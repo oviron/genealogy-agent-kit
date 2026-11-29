@@ -8,9 +8,9 @@
 
 ## P0002 — Ivan Petrovich Petrov `[fact]`
 
-- **Birth:** 1852-04-19 .. 1853-04-18 (julian) — Staroe Selo (later Novoe Selo)
+- **Birth:** 1852-04-19 .. 1853-04-18 (julian) — Staroe Selo (later Novoe Selo) — [`E-0001`, `E-0002`]
 - **Death:** 1912 (julian) — Novoe Selo
-- **Occupation:** Peasant farmer
+- **Occupation:** [`E-0001`]
 - **Sources:** `E-0001` (Metric Book of Nikolsky Parish, 1871), `E-0002` (10th Revision List, Staroe Selo Estate, 1858)
 
 ## P0003 — Anna Semenovna Petrova `[fact]`
