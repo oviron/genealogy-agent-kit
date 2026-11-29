@@ -4,8 +4,8 @@
 
 Loading hundreds of full-resolution archival scans directly into a flagship reasoning model's context causes rapid context saturation, repeated compactions, and massive token waste. Enforce a strict separation:
 1. **Fetch != Read:** the Fetcher saves authorized local frames into `inbox/<batch>/` and runs `genkit intake` to produce `manifest.json`, overview strips, and an automatic `searches.jsonl` row.
-2. **Screen on Cheap Tier:** a Blind Reader (cheap vision model or local HTR/OCR) scans strips/frames and returns only **structured text** (frame ID, row/entry number, literal reading, reason for match, coverage & illegible frames).
-3. **Adjudicate on Cropped Match:** the Judge views **only** zoomed single-entry crops (`genkit crop`) for candidate matches or disputed readings.
+2. **Screen on Cheap Tier:** a Blind Reader (cheap vision model or local HTR/OCR) scans strips/frames and returns only **structured text** (frame ID, row/entry number, literal reading, reason for match, coverage & illegible frames). **Limit:** cheap vision models frequently drop rare surnames, witness lines, or volost/locality names on decisive cursive rows — treat them as a screening tier, never as sole authority for high-stakes lines.
+3. **Adjudicate on Cropped Match (Two-Pair Eyes on Decisive Lines):** the Judge views zoomed single-entry crops (`genkit crop`, coordinates in normalized `0.0..1.0` fractions, not pixels) and sends the same crops to a **clean-context blind partner check** (`partner-run.sh --fresh --image ...`) for decisive witnesses, dates, or disputed names.
 
 ## 2. Before Reading Any Unindexed Volume
 

@@ -194,7 +194,11 @@ def crop_entry(
     contrast: float = 1.4,
     brightness: float = -0.05,
 ) -> Path:
-    """Create a high-contrast zoom crop of a single archival entry using ffmpeg."""
+    """Create a high-contrast zoom crop of a single archival entry using ffmpeg (x, y, w, h are 0..1 frame fractions)."""
+    if not (0.0 <= x < 1.0 and 0.0 <= y < 1.0 and 0.0 < w <= 1.0 and 0.0 < h <= 1.0):
+        raise ValueError(
+            f"Crop coordinates x={x}, y={y}, w={w}, h={h} must be normalized frame fractions in [0.0..1.0] (w,h > 0), not pixels."
+        )
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("ffmpeg not found in PATH.")

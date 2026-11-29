@@ -241,6 +241,14 @@ class V03DiscoveryAndBiographyTests(unittest.TestCase):
         errs = [i for i in validate_project(self.store) if i.severity == "error"]
         self.assertTrue(any(e.code == "EVENT_WITHOUT_SOURCE" for e in errs))
 
+    def test_crop_rejects_pixel_coordinates_with_clear_error(self) -> None:
+        r = _cli(
+            "crop", "--input", str(self.root / "in.jpg"), "--output", str(self.root / "out.jpg"),
+            "--x", "400", "--y", "100", "--w", "500", "--h", "200",
+        )
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("not pixels", r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
