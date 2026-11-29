@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +21,8 @@ from .markdown_export import (
     export_scans_readme_md,
     export_sources_md,
 )
-from .store import ProjectStore, utc_now_iso, write_text_atomic
+from .store import DEFAULT_PROJECT_CONFIG, ProjectStore, utc_now_iso, write_json_atomic, write_text_atomic
+from .telemetry import record_event, summarize_telemetry
 from .validate import ValidationIssue, validate_project
 
 
@@ -32,11 +35,83 @@ def _emit(payload: Any, as_json: bool) -> None:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
 
 
+def _maybe_log(
+    store: ProjectStore,
+    event_type: str,
+    *,
+    t0: float,
+    ok: bool = True,
+    actor: str = "",
+    line: str = "",
+    meta: dict[str, Any] | None = None,
+) -> None:
+    if os.environ.get("GENKIT_NO_TELEMETRY") == "1":
+        return
+    if not store.config_path.exists():
+        return
+    dur = int((time.monotonic() - t0) * 1000)
+    record_event(store.root, event_type, actor=actor, line=line, ok=ok, duration_ms=dur, meta=meta)
+
+
 def _cmd_init(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     packs = [p.strip() for p in args.packs.split(",") if p.strip()] if args.packs else []
     store.init(title=args.title, submitter=args.submitter, language=args.language, packs=packs)
+    _maybe_log(store, "cli_init", t0=t0, meta={"packs": packs})
     _emit({"status": "initialized", "project": str(store.root), "packs": packs}, args.json)
+    return 0
+
+
+def _cmd_configure(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
+    store = ProjectStore(Path(args.project))
+    cfg = store.load_config()
+    team = cfg.setdefault("team", json.loads(json.dumps(DEFAULT_PROJECT_CONFIG["team"])))
+
+    if args.title is not None:
+        cfg["title"] = args.title
+    if args.submitter is not None:
+        cfg["submitter"] = args.submitter
+    if args.language is not None:
+        cfg["language"] = args.language
+    if args.regions is not None:
+        cfg["regions"] = [r.strip() for r in args.regions.split(",") if r.strip()]
+    if args.packs is not None:
+        cfg["regional_packs"] = [p.strip() for p in args.packs.split(",") if p.strip()]
+    if args.primary_client is not None:
+        team["primary_client"] = args.primary_client
+    if args.primary_model is not None:
+        team["primary_model"] = args.primary_model
+    if args.subagents is not None:
+        team["subagents_enabled"] = args.subagents == "true"
+    if args.reader_model is not None:
+        team["reader_model"] = args.reader_model
+    if args.scout_model is not None:
+        team["scout_model"] = args.scout_model
+    if args.partner_engine is not None:
+        team["partner_engine"] = args.partner_engine
+    if args.partner_mode is not None:
+        team["partner_mode"] = args.partner_mode
+    if args.partner_command is not None:
+        team["partner_command"] = args.partner_command
+    if args.browser is not None:
+        team["browser_channel"] = args.browser
+    if args.complete_onboarding:
+        cfg["onboarding_completed"] = True
+
+    write_json_atomic(store.config_path, cfg)
+    _maybe_log(
+        store,
+        "cli_configure",
+        t0=t0,
+        meta={
+            "primary_client": team.get("primary_client"),
+            "partner_engine": team.get("partner_engine"),
+            "onboarding_completed": cfg.get("onboarding_completed"),
+        },
+    )
+    _emit(cfg, args.json)
     return 0
 
 
@@ -53,6 +128,10 @@ def _cmd_status(args: argparse.Namespace) -> int:
     summary = {
         "title": cfg.get("title"),
         "project": str(store.root),
+        "onboarding_completed": bool(cfg.get("onboarding_completed", False)),
+        "regions": cfg.get("regions", []),
+        "regional_packs": cfg.get("regional_packs", []),
+        "team": cfg.get("team", {}),
         "counts": {
             "people": len(people),
             "families": len(families),
@@ -70,13 +149,22 @@ def _cmd_status(args: argparse.Namespace) -> int:
 
 
 def _cmd_next(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     rec = recommend_next(store)
+    _maybe_log(
+        store,
+        "cli_next",
+        t0=t0,
+        line=(rec.get("recommended") or {}).get("line_id", ""),
+        meta={"over_timebox": rec.get("lines_over_timebox", [])},
+    )
     _emit(rec, args.json)
     return 0
 
 
 def _cmd_board_update(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     line = upsert_line(
         store,
@@ -94,11 +182,20 @@ def _cmd_board_update(args: argparse.Namespace) -> int:
         pop_step=args.pop_step,
         touch=args.touch,
     )
+    _maybe_log(
+        store,
+        "cli_board_update",
+        t0=t0,
+        line=args.line,
+        actor=args.owner or "",
+        meta={"status": line.get("status"), "add_minutes": args.add_minutes},
+    )
     _emit(line, args.json)
     return 0
 
 
 def _cmd_add_person(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     living_val: Any = "unknown"
     if args.living == "true":
@@ -127,11 +224,13 @@ def _cmd_add_person(args: argparse.Namespace) -> int:
         if args.living == "unknown":
             person["living"] = False
     saved = store.add_person(person)
+    _maybe_log(store, "cli_add_person", t0=t0, meta={"confidence": saved.get("confidence")})
     _emit(saved, args.json)
     return 0
 
 
 def _cmd_add_source(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     src: dict[str, Any] = {
         "title": args.title,
@@ -144,11 +243,13 @@ def _cmd_add_source(args: argparse.Namespace) -> int:
     if args.id:
         src["id"] = args.id
     saved = store.add_source(src)
+    _maybe_log(store, "cli_add_source", t0=t0, meta={"access_mode": saved.get("access_mode")})
     _emit(saved, args.json)
     return 0
 
 
 def _cmd_add_entry(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     if args.from_json:
         payload = json.loads(Path(args.from_json).read_text(encoding="utf-8"))
@@ -176,11 +277,13 @@ def _cmd_add_entry(args: argparse.Namespace) -> int:
         if args.id:
             payload["id"] = args.id
     saved = store.add_entry(payload)
+    _maybe_log(store, "cli_add_entry", t0=t0, actor=saved.get("extracted_by", ""), meta={"kind": saved.get("kind")})
     _emit(saved, args.json)
     return 0
 
 
 def _cmd_add_hypothesis(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     hyp: dict[str, Any] = {
         "line": args.line,
@@ -199,11 +302,20 @@ def _cmd_add_hypothesis(args: argparse.Namespace) -> int:
     if args.id:
         hyp["id"] = args.id
     saved = store.add_hypothesis(hyp)
+    _maybe_log(
+        store,
+        "cli_add_hypothesis",
+        t0=t0,
+        actor=args.found_by,
+        line=args.line,
+        meta={"claim_kind": args.claim_kind},
+    )
     _emit(saved, args.json)
     return 0
 
 
 def _cmd_verify_hypothesis(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     hyps = store.load_hypotheses()
     if args.id not in hyps:
@@ -223,11 +335,20 @@ def _cmd_verify_hypothesis(args: argparse.Namespace) -> int:
         hyp["superseded_by"] = args.superseded_by
     hyp["updated_at"] = utc_now_iso()
     store.save_hypothesis(hyp)
+    _maybe_log(
+        store,
+        "cli_verify_hypothesis",
+        t0=t0,
+        actor=args.verified_by,
+        line=hyp.get("line", ""),
+        meta={"claim_kind": hyp.get("claim_kind"), "decision": hyp.get("status")},
+    )
     _emit(hyp, args.json)
     return 0
 
 
 def _cmd_log_search(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     gaps = []
     for g in args.gap or []:
@@ -253,11 +374,42 @@ def _cmd_log_search(args: argparse.Namespace) -> int:
             "next_step": args.next_step or "",
         }
     )
+    _maybe_log(
+        store,
+        "cli_log_search",
+        t0=t0,
+        actor=args.actor,
+        line=args.line,
+        meta={"mode": args.mode, "outcome": args.outcome, "gaps": len(gaps)},
+    )
     _emit(row, args.json)
     return 0
 
 
+def _cmd_log_friction(args: argparse.Namespace) -> int:
+    store = ProjectStore(Path(args.project))
+    store.load_config()
+    row = record_event(
+        store.root,
+        "friction_note",
+        actor=args.actor or "",
+        line=args.line or "",
+        ok=args.severity == "positive",
+        meta={"category": args.category, "severity": args.severity, "summary": args.summary},
+    )
+    _emit(row, args.json)
+    return 0
+
+
+def _cmd_report_telemetry(args: argparse.Namespace) -> int:
+    store = ProjectStore(Path(args.project))
+    summary = summarize_telemetry(store)
+    _emit(summary, args.json)
+    return 0
+
+
 def _cmd_intake(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     manifest = intake_frames(
         store,
@@ -273,6 +425,19 @@ def _cmd_intake(args: argparse.Namespace) -> int:
         crop_expr=args.crop_expr,
         per_strip=args.per_strip,
     )
+    _maybe_log(
+        store,
+        "cli_intake",
+        t0=t0,
+        actor=args.actor,
+        line=args.line,
+        meta={
+            "files": manifest.get("file_count", 0),
+            "gaps": len(manifest.get("gaps", [])),
+            "duplicates": len(manifest.get("duplicates", [])),
+            "strips": len(manifest.get("strips", [])),
+        },
+    )
     _emit(manifest, args.json)
     return 0
 
@@ -280,7 +445,6 @@ def _cmd_intake(args: argparse.Namespace) -> int:
 def _cmd_crop(args: argparse.Namespace) -> int:
     out_path = Path(args.output)
     if not out_path.stem.lower().endswith("_crop"):
-        # Ensure context-firewall hooks recognize generated single-entry crops cleanly
         out_path = out_path.with_name(f"{out_path.stem}_crop{out_path.suffix}")
     out = crop_entry(
         Path(args.input),
@@ -298,6 +462,7 @@ def _cmd_crop(args: argparse.Namespace) -> int:
 
 
 def _cmd_validate(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     issues = validate_project(store, strict_files=args.strict_files)
     ged_errors = validate_gedcom_text(export_gedcom(store, public=args.public))
@@ -308,28 +473,38 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     errors = [i for i in payload_issues if i["severity"] == "error"]
     warnings = [i for i in payload_issues if i["severity"] == "warning"]
     result = {"ok": len(errors) == 0, "errors": len(errors), "warnings": len(warnings), "issues": payload_issues}
+    _maybe_log(
+        store,
+        "cli_validate",
+        t0=t0,
+        ok=len(errors) == 0,
+        meta={"errors": len(errors), "warnings": len(warnings), "error_codes": [e["code"] for e in errors]},
+    )
     _emit(result, args.json)
     return 0 if not errors else 1
 
 
 def _cmd_build(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     out_dir = Path(args.out_dir).resolve() if args.out_dir else store.root
 
     if args.strict:
         proj_errors = [i.to_dict() for i in validate_project(store) if i.severity == "error"]
         if proj_errors:
+            if not args.check:
+                _maybe_log(store, "cli_build", t0=t0, ok=False, meta={"public": args.public, "reason": "strict_validate_failed"})
             _emit({"ok": False, "validation_errors": proj_errors}, args.json)
             return 1
 
     ged_text = export_gedcom(store, public=args.public)
     ged_errors = validate_gedcom_text(ged_text)
     if ged_errors:
+        if not args.check:
+            _maybe_log(store, "cli_build", t0=t0, ok=False, meta={"public": args.public, "reason": "gedcom_error"})
         _emit({"ok": False, "gedcom_errors": ged_errors}, args.json)
         return 1
 
-    # Public builds intentionally omit internal research workspace logs (BOARD.md, sources.md)
-    # so open hypotheses, raw search queries, and living-relative leads never leak externally.
     artifacts: dict[Path, str] = {
         out_dir / "tree.ged": ged_text,
         out_dir / "tree.html": export_html(store, public=args.public),
@@ -351,20 +526,25 @@ def _cmd_build(args: argparse.Namespace) -> int:
     for path, content in artifacts.items():
         write_text_atomic(path, content)
 
+    _maybe_log(store, "cli_build", t0=t0, ok=True, meta={"public": args.public, "files": len(artifacts)})
     _emit({"ok": True, "public": args.public, "written": [str(p) for p in artifacts.keys()]}, args.json)
     return 0
 
 
 def _cmd_import_gedcom(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     stats = import_gedcom(store, Path(args.gedcom), overwrite=args.overwrite)
+    _maybe_log(store, "cli_import_gedcom", t0=t0, meta=stats)
     _emit({"status": "imported", **stats}, args.json)
     return 0
 
 
 def _cmd_import_scans(args: argparse.Namespace) -> int:
+    t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
     stats = import_scans(store, Path(args.scans_dir))
+    _maybe_log(store, "cli_import_scans", t0=t0, meta=stats)
     _emit({"status": "imported", **stats}, args.json)
     return 0
 
@@ -386,7 +566,26 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--packs", default="", help="Comma-separated regional packs (e.g. ru-empire,ru-soviet)")
     s.set_defaults(func=_cmd_init)
 
-    s = sub.add_parser("status", help="Show workspace counts and recommended next line")
+    s = sub.add_parser("configure", help="Configure regions, packs, and model/team topology in project.json")
+    _add_proj(s)
+    s.add_argument("--title")
+    s.add_argument("--submitter")
+    s.add_argument("--language")
+    s.add_argument("--regions", help="Comma-separated countries/regions (e.g. 'Russia,Estonia' or 'India,UK')")
+    s.add_argument("--packs", help="Comma-separated regional packs under skills/genealogy-research/packs/")
+    s.add_argument("--primary-client", help="Primary AI client (claude-code, codex, antigravity, kimi, opencode, generic)")
+    s.add_argument("--primary-model", help="Primary orchestrator model name")
+    s.add_argument("--subagents", choices=["true", "false"], help="Whether primary client can spawn subagents")
+    s.add_argument("--reader-model", help="Cheap vision/text model for blind reading (e.g. haiku, flash, mini, local-htr)")
+    s.add_argument("--scout-model", help="Model for open-web archive scouting")
+    s.add_argument("--partner-engine", help="Partner model/CLI (none, codex, claude, kimi, qwen, custom)")
+    s.add_argument("--partner-mode", choices=["single_agent_clean_context", "persistent_thread", "fresh_per_task"])
+    s.add_argument("--partner-command", help="Custom partner command when partner-engine=custom")
+    s.add_argument("--browser", help="Browser channel (isolated_profile, builtin_browser, edge, chrome, manual)")
+    s.add_argument("--complete-onboarding", action="store_true", help="Mark first-run onboarding as completed")
+    s.set_defaults(func=_cmd_configure)
+
+    s = sub.add_parser("status", help="Show workspace counts, team profile, and recommended next line")
     _add_proj(s)
     s.set_defaults(func=_cmd_status)
 
@@ -501,6 +700,19 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--matched", action="append")
     s.add_argument("--next-step")
     s.set_defaults(func=_cmd_log_search)
+
+    s = sub.add_parser("log-friction", help="Record a 1-line privacy-safe process observation for later kit upgrades")
+    _add_proj(s)
+    s.add_argument("--category", choices=["browser", "archive", "teamwork", "tool", "hook", "method", "context", "other"], required=True)
+    s.add_argument("--severity", choices=["positive", "low", "med", "high"], default="med")
+    s.add_argument("--actor", default="")
+    s.add_argument("--line", default="")
+    s.add_argument("--summary", required=True, help="Zero-PII operational observation (what jammed or worked well)")
+    s.set_defaults(func=_cmd_log_friction)
+
+    s = sub.add_parser("report-telemetry", help="Aggregate zero-PII operational telemetry & retro metrics for this workspace")
+    _add_proj(s)
+    s.set_defaults(func=_cmd_report_telemetry)
 
     s = sub.add_parser("intake", help="Validate local authorized frames, detect gaps/duplicates, build strips, log search")
     _add_proj(s)

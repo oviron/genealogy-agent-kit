@@ -85,15 +85,34 @@ genkit next --project examples/synthetic-family
 genkit build --project examples/synthetic-family --public --out-dir /tmp/demo-public
 ```
 
-### 4. Start Your Own Research Workspace (or Migrate Existing GEDCOM)
+### 4. Start Your Own Research Workspace (First-Run Onboarding or Migration)
 
 ```sh
-genkit init --project ~/my-family --title "My Family Research" --packs ru-empire,ru-soviet
+genkit init --project ~/my-family --title "My Family Research"
+# Configure regions, packs, and your model/team topology once (saved in project.json):
+genkit configure --project ~/my-family \
+  --regions "Russia,Estonia" --packs ru-empire,ru-soviet,estonia \
+  --primary-client claude-code --primary-model claude-opus-5-5 \
+  --subagents true --reader-model haiku \
+  --partner-engine codex --partner-mode persistent_thread \
+  --browser edge --complete-onboarding
+
 # Optional: migrate an existing GEDCOM + structured scans folder
 genkit import-gedcom ./old/tree.ged --project ~/my-family
 genkit import-scans ./old/sources --project ~/my-family
 genkit validate --project ~/my-family
 genkit build --project ~/my-family
+```
+
+*(If running Claude Code from a parent directory instead of the genealogy workspace root, set `GENKIT_PROJECT=/path/to/workspace` so the post-compaction `BOARD.md` hook locates the right board.)*
+
+### 5. Built-In Zero-PII Operational Telemetry
+
+Every `genkit` command and Claude Code guard hook automatically appends structural metrics (never names or PII) to gitignored `.genkit/telemetry.jsonl`. Record live process notes with `genkit log-friction`, and generate an instant engineering retro after a sprint:
+
+```sh
+genkit log-friction --project ~/my-family --category browser --severity med --summary "Viewer timed out after 20 frames"
+genkit report-telemetry --project ~/my-family --json
 ```
 
 ---

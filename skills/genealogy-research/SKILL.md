@@ -7,12 +7,21 @@ description: "Evidence-first genealogical and archival research across any count
 
 Conduct rigorous, evidence-first family history research aligned with the Genealogical Proof Standard (GPS). This core methodology is **country-, culture-, language-, and model-agnostic**. Load a regional pack from `packs/` only when working in that jurisdiction.
 
+## 0. First-Run Onboarding (Once per Workspace)
+
+Check `project.json` (via `genkit status`). If `project.json` does not exist or `onboarding_completed` is `false`, ask the user **in one concise batch** before diving into archives:
+1. **Regions & eras:** which countries/regions and languages? (Attach matching `packs/*` if present, otherwise operate in generic country-agnostic mode.)
+2. **Model & team topology:** what is the primary AI client/model? Can it spawn cheap subagents for blind scan reading? Is there a second partner model/CLI (`codex`, `claude`, `kimi`, `qwen`, `custom`) or single-model mode?
+3. **Browser, access & privacy rules:** which browser channel for authenticated archives, plus living-person privacy and archive ToS policy.
+4. **Starting point:** fresh seed (user's starting family facts) or migrating an existing GEDCOM / scans directory (`genkit import-gedcom`, `genkit import-scans`).
+
+Persist the answers once via `genkit init` + `genkit configure ... --complete-onboarding`. Every subsequent session and compaction reads `project.json` and `BOARD.md` automatically.
+
 ## 1. Seed & Intake (First 15 Minutes)
 
 1. **User testimony is a cited fact (`user_reported`), never a hypothesis.** Record dates, names, relationships, addresses, and family stories verbatim as `user_reported`. Only agent inferences are `hypothesis` or `lead`. When documents conflict with family memory, present both and ask the user — never overwrite silently.
-2. **Initialize the workspace** with `genkit init` (see the `genealogy-records` skill). Never maintain six hand-edited files.
-3. **Define lines & questions:** split the tree into independent research lines on `data/board.json` (`genkit board-update`), each with one concrete, testable research question.
-4. **Batch human-only actions upfront:** collect logins, captchas, paid archive windows, privacy rules for living relatives, and collection ToS decisions into a single prompt for the user. Never stop mid-run to ask a question while independent work remains; queue non-blocking questions and present them in one batch.
+2. **Define lines & questions:** split the tree into independent research lines on `data/board.json` (`genkit board-update`), each with one concrete, testable research question.
+3. **Batch human-only actions upfront:** collect logins, captchas, paid archive windows, and official requests into a single prompt for the user. Never stop mid-run to ask a question while independent work remains; queue non-blocking questions for one batch.
 
 ## 2. Portfolio Control (Anti-Tunneling)
 
@@ -48,12 +57,12 @@ Read `reference/proof-and-identity.md` whenever merging candidates, evaluating h
 - **Negative findings require exact bounds:** record `"not found in frames X–Y of section Z"` with gaps, legibility issues, spelling variants, and search mode (`manual_eyes` vs `vision_reader` vs `htr` vs `fulltext_index`). An automated/index zero never proves absence on its own.
 - **No "book does not exist" without checking the repository catalog.** Before advising the user to check source X, search existing `data/searches.jsonl` to confirm X was not already checked or ruled out.
 
-## 5. Access, Terms & Living-Person Privacy
+## 5. Access, Privacy & Continuous Process Telemetry
 
 Read `reference/access-and-privacy.md` before automating browser access or exporting outputs.
-- **Living people:** store minimal data (name + relationship) unless the user explicitly opts in locally; always use `genkit build --public` when sharing outside a private workspace.
+- **Living people:** store minimal data unless the user explicitly opts in locally; always use `genkit build --public --out-dir ./public` when sharing externally.
 - **Archive Terms of Service:** read site terms before opening a new archive and disclose restrictions to the user. Never bypass captchas, paywalls, or authentication checks; never run unauthorized bulk scraping; never use leaked databases.
-- **Keep only family-relevant media:** discard temporary screening images after logging coverage in `data/searches.jsonl`.
+- **Operational feedback (zero PII):** `genkit` automatically logs structural metrics to `.genkit/telemetry.jsonl`. When a tool, archive workflow, hook, or delegation pattern jams (or works unusually well), record a 1-line zero-PII note with `genkit log-friction`; review with `genkit report-telemetry` after a sprint to refine the workflow.
 
 ## On-Demand References & Regional Packs
 
@@ -61,7 +70,5 @@ Read `reference/access-and-privacy.md` before automating browser access or expor
 - `reference/manuscript-reading.md` — Book mapping, binary search, context firewall, strip/crop & HTR/vision pilot protocol.
 - `reference/access-and-privacy.md` — Site availability checklist, ToS compliance, living-person redaction, human batching.
 - `packs/PACK_TEMPLATE.md` — How to author a regional pack for any country/region.
-- `packs/ru-empire/` — Imperial Russia: metric books, revisions VI–X, confession lists, land surveys.
-- `packs/ru-soviet/` — USSR / 20th-century Russia: open WWII/press/library databases, house books, burial registers, ZAGS.
-- `packs/estonia/` — Estonia / Narva: Rahvusarhiiv Transkribus OCR births, Saaga images, cemetery registry.
+- `packs/ru-empire/`, `packs/ru-soviet/`, `packs/estonia/` — Regional packs (load only when relevant).
 - See `genealogy-records` for schema & `genkit` CLI, and `research-team` for multi-model/multi-agent collaboration.

@@ -33,11 +33,20 @@ DEFAULT_PROJECT_CONFIG: dict[str, Any] = {
     "submitter": "Genealogy Researcher",
     "language": "English",
     "default_privacy": "living_redacted",
+    "onboarding_completed": False,
+    "regions": [],
     "regional_packs": [],
-    "partner": {
-        "mode": "single_agent_clean_context",
-        "command": "",
-        "thread_file": ".genkit/partner.thread",
+    "team": {
+        "primary_client": "generic",
+        "primary_model": "",
+        "subagents_enabled": False,
+        "reader_model": "",
+        "scout_model": "",
+        "partner_engine": "none",
+        "partner_mode": "single_agent_clean_context",
+        "partner_command": "",
+        "partner_thread_file": ".genkit/partner.thread",
+        "browser_channel": "manual",
     },
 }
 
@@ -203,7 +212,7 @@ class ProjectStore:
             d.mkdir(parents=True, exist_ok=True)
 
         if not self.config_path.exists():
-            cfg = dict(DEFAULT_PROJECT_CONFIG)
+            cfg = json.loads(json.dumps(DEFAULT_PROJECT_CONFIG))
             cfg["title"] = title
             cfg["submitter"] = submitter
             cfg["language"] = language

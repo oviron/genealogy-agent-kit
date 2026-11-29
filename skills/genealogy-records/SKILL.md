@@ -1,6 +1,6 @@
 ---
 name: genealogy-records
-description: "Structured evidence-first genealogy data management and deterministic export CLI (`genkit`): canonical JSON/JSONL records, validation gates, GEDCOM 5.5.1, interactive tree.html, Markdown reports, authorized frame intake, and legacy GEDCOM/scan import. Use whenever recording findings, validating hypotheses, or rebuilding genealogy outputs."
+description: "Structured evidence-first genealogy data management and deterministic export CLI (`genkit`): canonical JSON/JSONL records, workspace onboarding/configuration, validation gates, GEDCOM 5.5.1, interactive tree.html, Markdown reports, authorized frame intake, legacy GEDCOM/scan import, and zero-PII operational telemetry. Use whenever recording findings, validating hypotheses, or rebuilding genealogy outputs."
 ---
 
 # Genealogy Records (`genkit`)
@@ -17,8 +17,11 @@ Never manually synchronize six prose files (`people.md`, `STATUS.md`, `sources.m
 Install `genkit` once (`pip install -e <repo>` or `uv tool install <repo>` — Python 3.10+, zero mandatory dependencies):
 
 ```sh
-# 1. Start or inspect a workspace
+# 1. Initialize & configure regions + model/team topology once per workspace
 genkit init --project ./my-tree --title "Family Tree"
+genkit configure --project ./my-tree --regions "Country1,Country2" --packs ru-empire,ru-soviet \
+  --primary-client claude-code --primary-model opus --subagents true --reader-model haiku \
+  --partner-engine codex --partner-mode persistent_thread --browser isolated_profile --complete-onboarding
 genkit status --project ./my-tree
 genkit next --project ./my-tree
 
@@ -37,15 +40,16 @@ genkit crop --input ./inbox/batch1/i124.jpg --output ./sources/1883-birth_crop.j
 genkit add-hypothesis --project ./my-tree --line line-a --claim-kind parentage --question "Father of X?" --statement "Y is father of X" --competing "Homonym Y2 in neighboring village" --evidence-for E-0001 --found-by primary-agent
 genkit verify-hypothesis --project ./my-tree --id H-0001 --verified-by partner-agent --decision accepted --rationale "Direct filiation plus household age match; homonym excluded by death record."
 
-# 6. Validate gates and rebuild derived files
+# 6. Validate gates, rebuild derived files, and inspect zero-PII workflow telemetry
 genkit validate --project ./my-tree
 genkit build --project ./my-tree                              # full local workspace build
 genkit build --project ./my-tree --public --out-dir ./public  # redacted public bundle (omits BOARD.md & sources.md)
+genkit log-friction --project ./my-tree --category browser --severity med --summary "Viewer requires manual reload after 15 frames"
+genkit report-telemetry --project ./my-tree --json            # post-sprint engineering retro (zero PII)
 ```
 
 ## Migration from Existing Projects
 
-To migrate an existing GEDCOM + structured scans folder without rewriting biographies by hand:
 ```sh
 genkit init --project ./migrated --title "My Family"
 genkit import-gedcom ./legacy/tree.ged --project ./migrated

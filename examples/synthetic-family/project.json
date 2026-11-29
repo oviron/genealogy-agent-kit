@@ -4,10 +4,19 @@
   "submitter": "Demo Researcher",
   "language": "English",
   "default_privacy": "living_redacted",
+  "onboarding_completed": true,
+  "regions": ["Imperial Russia (Demo)"],
   "regional_packs": ["ru-empire"],
-  "partner": {
-    "mode": "multi_model",
-    "command": "",
-    "thread_file": ".genkit/partner.thread"
+  "team": {
+    "primary_client": "generic",
+    "primary_model": "flagship-judge",
+    "subagents_enabled": true,
+    "reader_model": "fast-vision",
+    "scout_model": "mid-text",
+    "partner_engine": "codex",
+    "partner_mode": "persistent_thread",
+    "partner_command": "",
+    "partner_thread_file": ".genkit/partner.thread",
+    "browser_channel": "isolated_profile"
   }
 }
