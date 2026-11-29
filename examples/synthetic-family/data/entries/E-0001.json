@@ -1,0 +1,26 @@
+{
+  "id": "E-0001",
+  "source_id": "S0001",
+  "kind": "marriage",
+  "citation": {
+    "leaf": "14v",
+    "film_id": "000000001",
+    "item": 2,
+    "image": 38,
+    "entry_no": "10"
+  },
+  "date": {
+    "raw": "18 April 1871",
+    "calendar": "julian",
+    "kind": "exact",
+    "value": "1871-04-18"
+  },
+  "transcript": "Entry 10: Groom peasant Ivan Petrov of Novoe Selo, age 18, first marriage; Bride Anna Semenova, age 17.",
+  "mentions": [
+    { "id": "M1", "role": "groom", "name_as_written": "Ivan Petrov", "age_reported": 18, "place_as_written": "Novoe Selo", "person_id": "P0002" },
+    { "id": "M2", "role": "bride", "name_as_written": "Anna Semenova", "age_reported": 17, "person_id": "P0003" }
+  ],
+  "files": [],
+  "extracted_by": "judge-agent",
+  "verified_by": "partner-agent"
+}

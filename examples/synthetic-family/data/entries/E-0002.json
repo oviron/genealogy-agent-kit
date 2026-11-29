@@ -1,0 +1,22 @@
+{
+  "id": "E-0002",
+  "source_id": "S0002",
+  "kind": "revision",
+  "citation": {
+    "leaf": "20",
+    "entry_no": "12"
+  },
+  "date": {
+    "raw": "1858",
+    "calendar": "julian",
+    "kind": "exact",
+    "value": "1858"
+  },
+  "transcript": "Household 12: Petr, peasant; son Ivan, age 5 at 10th revision, village of Staroe Selo.",
+  "mentions": [
+    { "id": "M3", "role": "household_member", "name_as_written": "Ivan son of Petr", "age_reported": 5, "place_as_written": "Staroe Selo", "person_id": "P0002" }
+  ],
+  "files": [],
+  "extracted_by": "partner-agent",
+  "verified_by": "judge-agent"
+}

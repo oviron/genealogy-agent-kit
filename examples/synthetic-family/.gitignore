@@ -1,0 +1,6 @@
+.cache/
+.genkit/
+inbox/
+private/
+team/out/
+*.tmp

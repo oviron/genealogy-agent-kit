@@ -1,0 +1,20 @@
+{
+  "id": "H-0001",
+  "line": "petrov",
+  "claim_kind": "identity",
+  "status": "accepted",
+  "question": "Does groom Ivan Petrov (1871, Novoe Selo) match Ivan age 5 in household 12 (1858, Staroe Selo)?",
+  "statement": "Mention M1 (E-0001) and Mention M3 (E-0002) refer to the same individual P0002.",
+  "competing_explanations": [
+    "Homonym Ivan Petrov from neighboring household 19"
+  ],
+  "evidence_for": ["E-0001", "E-0002"],
+  "evidence_against": [],
+  "search_refs": ["SRCH-0001"],
+  "decisive_test": "Confirm village renaming Staroe Selo -> Novoe Selo and check ages/witnesses of household 19.",
+  "found_by": "judge-agent",
+  "verified_by": "partner-agent",
+  "verifier_notes": "Independently verified leaf 14v and household 12 age delta (+13 years = 18); household 19 Ivan had a different patronymic.",
+  "decision_rationale": "Age delta matches 1858->1871, village renaming attested, and household 19 candidate ruled out by patronymic.",
+  "updated_at": "2026-11-29T10:00:00Z"
+}

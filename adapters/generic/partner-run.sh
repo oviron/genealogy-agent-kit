@@ -1,0 +1,69 @@
+#!/bin/sh
+# Universal model-agnostic read-only partner runner with persistent thread ID support.
+# Supports: codex | claude | custom (via GENKIT_PARTNER_CMD)
+# Usage:
+#   partner-run.sh --workspace /path/to/tree --brief team/tasks/T-0001.md --out team/out/T-0001.md [--engine codex|claude|custom] [--fresh]
+set -eu
+
+WORKSPACE="."
+BRIEF=""
+OUT=""
+ENGINE="${GENKIT_PARTNER_ENGINE:-codex}"
+FRESH=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --workspace) WORKSPACE="$2"; shift 2 ;;
+    --brief) BRIEF="$2"; shift 2 ;;
+    --out) OUT="$2"; shift 2 ;;
+    --engine) ENGINE="$2"; shift 2 ;;
+    --fresh) FRESH=1; shift ;;
+    *) echo "Unknown arg: $1" >&2; exit 2 ;;
+  esac
+done
+
+if [ -z "$BRIEF" ] || [ -z "$OUT" ]; then
+  echo "Usage: partner-run.sh --workspace <dir> --brief <file> --out <file> [--engine codex|claude|custom] [--fresh]" >&2
+  exit 2
+fi
+
+cd "$WORKSPACE"
+
+STATE_DIR=".genkit"
+THREAD_FILE="$STATE_DIR/partner.thread"
+mkdir -p "$STATE_DIR" "$(dirname "$OUT")"
+
+THREAD_ID=""
+if [ "$FRESH" -eq 0 ] && [ -f "$THREAD_FILE" ]; then
+  THREAD_ID="$(tr -d '[:space:]' < "$THREAD_FILE")"
+fi
+
+case "$ENGINE" in
+  codex)
+    if [ -n "$THREAD_ID" ]; then
+      codex exec resume -c sandbox_mode=\"read-only\" -o "$OUT" "$THREAD_ID" - < "$BRIEF"
+    else
+      codex exec -s read-only -C "$PWD" -o "$OUT" - < "$BRIEF"
+      echo "Note: save the printed Codex session ID into $THREAD_FILE to resume this thread." >&2
+    fi
+    ;;
+  claude)
+    if [ -n "$THREAD_ID" ]; then
+      claude -p --permission-mode plan --resume "$THREAD_ID" --output-format json < "$BRIEF" > "$OUT"
+    else
+      claude -p --permission-mode plan --output-format json < "$BRIEF" > "$OUT"
+      echo "Note: save session_id from $OUT into $THREAD_FILE to resume this thread." >&2
+    fi
+    ;;
+  custom)
+    if [ -z "${GENKIT_PARTNER_CMD:-}" ]; then
+      echo "Set GENKIT_PARTNER_CMD (e.g. 'kimi' or 'opencode run') when using --engine custom." >&2
+      exit 2
+    fi
+    sh -c "$GENKIT_PARTNER_CMD" < "$BRIEF" > "$OUT"
+    ;;
+  *)
+    echo "Unsupported engine '$ENGINE'. Use codex, claude, or custom." >&2
+    exit 2
+    ;;
+esac

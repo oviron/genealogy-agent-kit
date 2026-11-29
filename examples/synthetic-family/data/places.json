@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "places": {
+    "L0001": {
+      "id": "L0001",
+      "names": [
+        { "text": "Staroe Selo", "attested_on": "1858", "entry_ref": "E-0002" },
+        { "text": "Novoe Selo", "attested_on": "1871-04-18", "entry_ref": "E-0001" }
+      ],
+      "jurisdictions": [
+        { "kind": "parish", "name": "Nikolsky Parish", "attested_on": "1871", "entry_ref": "E-0001" }
+      ]
+    }
+  }
+}

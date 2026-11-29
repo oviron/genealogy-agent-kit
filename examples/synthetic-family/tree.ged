@@ -1,0 +1,67 @@
+0 HEAD
+1 SOUR GENKIT
+2 VERS 0.1.0
+2 NAME Genealogy Agent Kit
+1 SUBM @SUBM1@
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 LANG English
+1 NOTE Synthetic Demo Family (Petrov / Novoe Selo)
+0 @SUBM1@ SUBM
+1 NAME Demo Researcher
+0 @P0001@ INDI
+1 NAME Living /Private/
+1 NOTE Redacted for living-person privacy.
+1 FAMC @F0001@
+0 @P0002@ INDI
+1 NAME Ivan Petrovich /Petrov/
+1 SEX M
+1 BIRT
+2 DATE BET @#DJULIAN@ 19 APR 1852 AND @#DJULIAN@ 18 APR 1853
+2 PLAC Staroe Selo (later Novoe Selo)
+2 SOUR @S0001@
+3 PAGE [E-0001] film 000000001, item 2, leaf 14v, image 38, entry 10
+2 SOUR @S0002@
+3 PAGE [E-0002] leaf 20, entry 12
+1 DEAT
+2 DATE @#DJULIAN@ 1912
+2 PLAC Novoe Selo
+1 OCCU
+2 NOTE Peasant farmer
+2 SOUR @S0001@
+3 PAGE [E-0001] film 000000001, item 2, leaf 14v, image 38, entry 10
+1 NOTE Confidence: [fact]
+1 SOUR @S0001@
+2 PAGE [E-0001] film 000000001, item 2, leaf 14v, image 38, entry 10
+1 SOUR @S0002@
+2 PAGE [E-0002] leaf 20, entry 12
+1 FAMS @F0001@
+0 @P0003@ INDI
+1 NAME Anna Semenovna /Petrova/
+2 _MARNM Petrova
+1 SEX F
+1 BIRT
+2 DATE ABT @#DJULIAN@ 1854
+2 PLAC Nikolsky Parish
+1 DEAT
+2 DATE 1920
+2 PLAC Novoe Selo
+1 NOTE Confidence: [fact]
+1 SOUR @S0001@
+2 PAGE [E-0001] film 000000001, item 2, leaf 14v, image 38, entry 10
+1 FAMS @F0001@
+0 @F0001@ FAM
+1 HUSB @P0002@
+1 WIFE @P0003@
+1 CHIL @P0001@
+0 @S0001@ SOUR
+1 TITL Metric Book of Nikolsky Parish, 1871
+1 AUTH Demo State Historical Archive
+1 PUBL F. 1, Op. 2, D. 3
+0 @S0002@ SOUR
+1 TITL 10th Revision List, Staroe Selo Estate, 1858
+1 AUTH Demo State Historical Archive
+1 PUBL F. 4, Op. 1, D. 7
+0 TRLR

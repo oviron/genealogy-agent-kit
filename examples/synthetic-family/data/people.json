@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "people": {
+    "P0001": {
+      "id": "P0001",
+      "names": { "given": "Alex", "surname": "Petrov" },
+      "sex": "M",
+      "living": true,
+      "confidence": "user_reported",
+      "birth": {
+        "date": { "raw": "1990-05-12", "calendar": "gregorian", "kind": "exact", "value": "1990-05-12" },
+        "place": "Metropolis"
+      },
+      "bio_notes": ["Living researcher; must be redacted in --public exports."],
+      "events": [],
+      "source_entries": [],
+      "media": [],
+      "families_as_child": ["F0001"],
+      "families_as_spouse": []
+    },
+    "P0002": {
+      "id": "P0002",
+      "names": { "given": "Ivan", "patronymic": "Petrovich", "surname": "Petrov" },
+      "sex": "M",
+      "living": false,
+      "confidence": "fact",
+      "birth": {
+        "date": { "raw": "ca. 1853", "calendar": "julian", "kind": "range", "from": "1852-04-19", "to": "1853-04-18" },
+        "place": "Staroe Selo (later Novoe Selo)",
+        "source_entries": ["E-0001", "E-0002"]
+      },
+      "death": {
+        "date": { "raw": "1912", "calendar": "julian", "kind": "exact", "value": "1912" },
+        "place": "Novoe Selo"
+      },
+      "bio_notes": ["Verified via 1858 revision (household 12) and 1871 marriage entry."],
+      "events": [
+        {
+          "gedcom_tag": "OCCU",
+          "type": "Occupation",
+          "note": "Peasant farmer",
+          "source_entries": ["E-0001"]
+        }
+      ],
+      "source_entries": ["E-0001", "E-0002"],
+      "media": [],
+      "families_as_child": [],
+      "families_as_spouse": ["F0001"]
+    },
+    "P0003": {
+      "id": "P0003",
+      "names": { "given": "Anna", "patronymic": "Semenovna", "surname": "Petrova", "maiden": "Semenova" },
+      "sex": "F",
+      "living": false,
+      "confidence": "fact",
+      "birth": {
+        "date": { "raw": "ca. 1854", "calendar": "julian", "kind": "estimated", "value": "1854" },
+        "place": "Nikolsky Parish"
+      },
+      "death": {
+        "date": { "raw": "1920", "calendar": "gregorian", "kind": "exact", "value": "1920" },
+        "place": "Novoe Selo"
+      },
+      "bio_notes": ["Married Ivan Petrov on 18 April 1871 (Julian)."],
+      "events": [],
+      "source_entries": ["E-0001"],
+      "media": [],
+      "families_as_child": [],
+      "families_as_spouse": ["F0001"]
+    }
+  }
+}

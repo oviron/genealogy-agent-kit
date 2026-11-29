@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "timebox_minutes": 60,
+  "lines": [
+    {
+      "id": "petrov",
+      "name": "Petrov (Nikolsky Parish)",
+      "status": "active",
+      "priority": "high",
+      "owner": "judge-agent",
+      "current_question": "Find 1850 IX revision for Petr's father",
+      "ready_queue": ["Locate landowner of Staroe Selo in 1850 and retrieve F.4 Op.1 D.2"],
+      "blocker": "",
+      "return_trigger": "",
+      "last_meaningful_at": "2026-11-29T09:00:00Z",
+      "current_block_minutes": 25,
+      "total_minutes": 25
+    },
+    {
+      "id": "semenov",
+      "name": "Semenov (Bride Line)",
+      "status": "active",
+      "priority": "normal",
+      "owner": "partner-agent",
+      "current_question": "Locate Anna Semenova's birth (~1854) in Nikolsky Parish",
+      "ready_queue": ["Check Nikolsky Parish metric book 1853-1855 births for father Semen"],
+      "blocker": "",
+      "return_trigger": "",
+      "last_meaningful_at": "2026-11-29T07:00:00Z",
+      "current_block_minutes": 0,
+      "total_minutes": 15
+    }
+  ]
+}

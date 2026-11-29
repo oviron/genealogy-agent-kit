@@ -1,0 +1,1 @@
+{"id":"SRCH-0001","timestamp":"2026-11-29T09:30:00Z","actor":"judge-agent","line":"petrov","question":"Marriage of Ivan Petrov 1871","source_id":"S0001","intended_range":"35-40","covered_range":"35-38,40","gaps":[{"range":"39","reason":"illegible"}],"mode":"manual_eyes","outcome":"matches","matched_entries":["E-0001"],"next_step":"Corroborate with 1858 revision S0002"}

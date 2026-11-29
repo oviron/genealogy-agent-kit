@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "title": "Synthetic Demo Family (Petrov / Novoe Selo)",
+  "submitter": "Demo Researcher",
+  "language": "English",
+  "default_privacy": "living_redacted",
+  "regional_packs": ["ru-empire"],
+  "partner": {
+    "mode": "multi_model",
+    "command": "",
+    "thread_file": ".genkit/partner.thread"
+  }
+}

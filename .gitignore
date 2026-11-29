@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+dist/
+build/
+.pytest_cache/
+.DS_Store
+
+# Personal workspace state & raw scans must never leak into the public kit repo
+.cache/
+.genkit/
+inbox/
+private/
+team/out/
+*.sqlite
+*.sqlite3

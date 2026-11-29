@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "families": {
+    "F0001": {
+      "id": "F0001",
+      "partner1": "P0002",
+      "partner2": "P0003",
+      "children": ["P0001"],
+      "marriage": {
+        "date": { "raw": "18 April 1871", "calendar": "julian", "kind": "exact", "value": "1871-04-18" },
+        "place": "Nikolsky Parish",
+        "source_entries": ["E-0001"]
+      },
+      "confidence": "fact",
+      "source_entries": ["E-0001"]
+    }
+  }
+}
