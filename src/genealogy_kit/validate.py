@@ -430,16 +430,26 @@ def validate_project(store: ProjectStore, strict_files: bool = False) -> list[Va
     timebox = int(board.get("timebox_minutes", 60))
     lines = board.get("lines", [])
     ready_other = [ln for ln in lines if ln.get("status") == "active" and ln.get("ready_queue")]
-    for ln in lines:
-        spent = int(ln.get("current_block_minutes", 0) or 0)
-        if ln.get("status") == "active" and spent > timebox and len(ready_other) > 1:
-            issues.append(
-                ValidationIssue(
-                    "warning",
-                    "TUNNEL_TIMEBOX_EXCEEDED",
-                    ln.get("id", "line"),
-                    f"Line spent {spent} min (> {timebox} min timebox) while other active lines have ready queues. Run `genkit next`.",
-                )
+    if len(ready_other) > 1 and all(int(ln.get("current_block_minutes", 0) or 0) >= timebox for ln in ready_other):
+        issues.append(
+            ValidationIssue(
+                "warning",
+                "ROTATION_CYCLE_COMPLETE",
+                "board",
+                f"All {len(ready_other)} active ready lines have reached the {timebox} min timebox; run `genkit next --reset-cycle` to start the next rotation cycle.",
             )
+        )
+    else:
+        for ln in lines:
+            spent = int(ln.get("current_block_minutes", 0) or 0)
+            if ln.get("status") == "active" and spent > timebox and len(ready_other) > 1:
+                issues.append(
+                    ValidationIssue(
+                        "warning",
+                        "TUNNEL_TIMEBOX_EXCEEDED",
+                        ln.get("id", "line"),
+                        f"Line spent {spent} min (> {timebox} min timebox) while other active lines have ready queues. Run `genkit next`.",
+                    )
+                )
 
     return issues

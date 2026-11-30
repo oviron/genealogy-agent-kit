@@ -57,15 +57,19 @@ Input manifest: `<path>/manifest.json` (contains exact frame IDs, strip paths, a
 
 ## 3. Adversarial / Peer Verification Brief (Partner Model)
 
+> **Strict Blind-Reading Rule (Manuscripts & Scans):** When verifying handwritten scans/crops, NEVER paste the Judge's transcription or expected spelling into the prompt — priming causes confirmation bias. Send ONLY the attached crop(s) + neutral locator/questions, collect the blind transcription first, then compare against the Judge's reading and record divergences with `genkit update-entry --append-transcript`.
+
 ```markdown
 # Task T-0001 — Independent Verification of <H-ID>
 Mode: READ-ONLY. Challenge the claim; do NOT rubber-stamp it.
+Images attached via `-i` are already in your visual input — do NOT base64-encode or dump them via shell.
 
 ## Claim Under Review
 Read `data/hypotheses/<H-ID>.json`, its cited `data/entries/<E-ID>.json`, and the cropped image(s) listed in `files` (do not rely on prose summaries).
+*(For blind manuscript checks: omit Judge readings from this brief; ask the partner to transcribe the target entry/row verbatim BEFORE opening `E-ID` or `H-ID`.)*
 
 ## Check
-1. Read the primary image/crop independently: verify column headers, dates/calendar, names, ages, and locality.
+1. Read the primary image/crop independently (blind first for manuscripts): verify column headers, dates/calendar, names, ages, and locality; mark ambiguous letters with `[?]` and list plausible alternative readings.
 2. Test competing explanations: can a homonym, remarriage, different village, or clerical shift explain the record?
 3. For negative searches: check `data/searches.jsonl` coverage, gaps, legibility, and search mode (index/model zero is insufficient).
 4. Check `BOARD.md` (if red-teaming portfolio): which lines are stalled, which leads were dropped, is tunnel vision occurring?

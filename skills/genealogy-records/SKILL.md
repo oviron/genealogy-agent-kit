@@ -26,14 +26,16 @@ genkit install-adapter --client claude-code --project ./my-tree   # enables hook
 genkit doctor --project ./my-tree
 genkit status --project ./my-tree
 genkit next --project ./my-tree
+genkit next --project ./my-tree --reset-cycle                       # start next rotation cycle after all active lines complete a turn
 genkit board-update --project ./my-tree --line line-a --push-step "Step 1" --push-step "Step 2"
 genkit board-update --project ./my-tree --line line-a --remove-step "Step 1" --remove-step "Step 2"
 
-# 2. Register sources (including discovered candidates), extract entries with FAN mentions, and add sourced life events
+# 2. Register sources (including discovered candidates), extract/update entries with FAN mentions, and add sourced life events
 genkit add-source --project ./my-tree --title "City Trade Directory 1912" --kind directory --status candidate --repository "Municipal Library" --coverage-place "Sample Town" --coverage-from 1912 --coverage-to 1912 --discovered-via catalog --line line-a
 genkit add-entry --project ./my-tree --source-id S0001 --kind directory --leaf "p. 44" --date "1912" --transcript "..." \
-  --mention "role=subject;name=Ivan Petrov;person_id=P0001;place=Main St 12;link_basis=address+patronymic" \
+  --mention "role=subject;name=Ivan Petrov;person_id=P0001;place=Main St 12;link_basis=address+phone" \
   --mention "role=neighbor;name=Petr Sidorov;place=Main St 12" --actor judge
+genkit update-entry --project ./my-tree --id E-0001 --append-transcript "Blind partner reading: ..." --verified-by partner-agent --add-file "sources/p44_crop.jpg|crop" --actor judge
 genkit add-event --project ./my-tree --person P0001 --category occupation --value "Master blacksmith" --date "1912" --place "Sample Town" --entry E-0001
 genkit add-event --project ./my-tree --person P0001 --category residence --value "Main St, 12" --date "1912" --place "Sample Town" --entry E-0001
 

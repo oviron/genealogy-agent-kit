@@ -9,7 +9,7 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/release-v0.2.0-c89b3c?style=for-the-badge)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v0.2.1-c89b3c?style=for-the-badge)](CHANGELOG.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/oviron/genealogy-agent-kit/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/oviron/genealogy-agent-kit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38b2ac?style=for-the-badge)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
@@ -232,8 +232,8 @@ my-family/
 | Группа | Команды |
 |---|---|
 | **Старт и диагностика** | `genkit init`, `genkit configure`, `genkit install-adapter`, `genkit status`, `genkit doctor` |
-| **Доска и покрытие** | `genkit next`, `genkit board-update` (`--push-step`, `--remove-step`, `--clear-queue`, `--reset-block`), `genkit coverage` (`--person`, `--line`, `--fan`, `--gap-years`) |
-| **Данные и биография** | `genkit add-person` (безопасное слияние), `genkit add-source` (`--status`, `--kind`, `--coverage-*`, `--discovered-via`), `genkit add-entry` (именованный `--mention "role=...;name=...;place=..."` + проверка возраста), `genkit add-event` (12 фасетов, проверка цитат) |
+| **Доска и покрытие** | `genkit next` (`--reset-cycle`), `genkit board-update` (`--push-step`, `--remove-step`, `--clear-queue`, `--reset-block`), `genkit coverage` (`--person`, `--line`, `--fan`, `--gap-years`) |
+| **Данные и биография** | `genkit add-person` (безопасное слияние), `genkit add-source` (`--status`, `--kind`, `--coverage-*`, `--discovered-via`), `genkit add-entry` (именованный `--mention` + проверка возраста), `genkit update-entry` (`--append-transcript`, `--verified-by`, `--add-mention`, `--add-file`), `genkit add-event` (12 фасетов, проверка цитат) |
 | **Гипотезы и поиски** | `genkit add-hypothesis`, `genkit update-hypothesis` (`--add-*` / `--remove-*`), `genkit verify-hypothesis`, `genkit log-search` (`--purpose`, `--person`, `--facet`, `--found-source`, `--minutes`) |
 | **Сканы и миграция** | `genkit intake` (поиск пропусков/дублей MD5 + полосы), `genkit crop` (доли кадра `0..1`), `genkit import-gedcom`, `genkit import-scans` |
 | **Проверка, сборка и ретро** | `genkit validate`, `genkit build` (`--public`, `--strict`, `--check`), `genkit log-friction`, `genkit report-telemetry` (`--since <ISO>`) |

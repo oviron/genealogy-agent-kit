@@ -2,6 +2,19 @@
 
 All notable changes to `genealogy-agent-kit` are documented in this file.
 
+## [0.2.1] - 2026-11-30
+
+Sprint 8 follow-up release (`5` hypotheses closed, `0` opened, `0` validation errors) addressing blind manuscript verification, entry-card updates, cycle rotation, and archive keepalive edge cases.
+
+### CLI & Board Rotation Improvements
+- **New `genkit update-entry` command:** update canonical `data/entries/E-XXXX.json` cards without manual JSON edits — supports `--transcript`, repeatable `--append-transcript` (for recording blind partner readings alongside the initial transcript), `--verified-by`, repeatable `--add-mention` (using named or positional syntax with auto-incremented `M#` IDs), repeatable `--add-file` (`path` or `path|role`), and `--note` / `--append-note`.
+- **Automatic rotation-cycle advancement (`genkit log-search --minutes` & `genkit next --reset-cycle`):** when all active ready lines (`≥2`) complete a turn in the current cycle (`cycle_complete: true`), `log-search --minutes` automatically advances `rotation_cycle`, resets `current_block_minutes` on active lines (preserving `total_minutes`), and emits `cycle_advanced` so multi-hour sprints do not halt early while offline lines remain blocked. `genkit validate` distinguishes completed rotation cycles (`ROTATION_CYCLE_COMPLETE`) from true tunneling (`TUNNEL_TIMEBOX_EXCEEDED`).
+
+### Methodology, Packs & Guardrails
+- **Strict blind manuscript verification (`research-team`):** explicitly forbids pasting the Judge's transcription or expected names into manuscript verification briefs (eliminating confirmation bias), and instructs partners not to base64-dump `-i`-attached images via shell.
+- **Session keepalive + anti-bot exclusion (`access-and-privacy.md` & `packs/ru-soviet`):** documents the 4-minute in-tab keepalive timer for login-gated archive portals (`spbarchives`, `FamilySearch`, `Saaga`, `Yandex`) and explicitly excludes anti-bot portals like `pamyat-naroda.ru` (where root pings return `401` and trigger security captchas).
+- **Field archive tips (`packs/ru-empire` & `packs/ru-soviet`):** adds the `spbarchives.ru` HTML `entityImageId` + fixed-canvas batching tip (~10× faster than page clicking, no downloads) and notes that scanned Pamyat Naroda award sheets mask birthplace/family-address columns (summary-card birthplaces without primary scan support must be treated as secondary/unverified).
+
 ## [0.2.0] - 2026-11-30
 
 Hardening release based on lessons from a 4-hour multi-agent autonomous sprint (`97` searches, `121` biographical events, `14` independently verified hypotheses).

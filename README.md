@@ -9,7 +9,7 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/release-v0.2.0-c89b3c?style=for-the-badge)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v0.2.1-c89b3c?style=for-the-badge)](CHANGELOG.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/oviron/genealogy-agent-kit/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/oviron/genealogy-agent-kit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38b2ac?style=for-the-badge)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
@@ -232,8 +232,8 @@ my-family/
 | Group | Commands |
 |---|---|
 | **Setup & Health** | `genkit init`, `genkit configure`, `genkit install-adapter`, `genkit status`, `genkit doctor` |
-| **Portfolio & Coverage** | `genkit next`, `genkit board-update` (`--push-step`, `--remove-step`, `--clear-queue`, `--reset-block`), `genkit coverage` (`--person`, `--line`, `--fan`, `--gap-years`) |
-| **Records & Biography** | `genkit add-person` (merge-on-update), `genkit add-source` (`--status`, `--kind`, `--coverage-*`, `--discovered-via`), `genkit add-entry` (named `--mention "role=...;name=...;place=..."` + age guard), `genkit add-event` (12 facets, citation-enforced) |
+| **Portfolio & Coverage** | `genkit next` (`--reset-cycle`), `genkit board-update` (`--push-step`, `--remove-step`, `--clear-queue`, `--reset-block`), `genkit coverage` (`--person`, `--line`, `--fan`, `--gap-years`) |
+| **Records & Biography** | `genkit add-person` (merge-on-update), `genkit add-source` (`--status`, `--kind`, `--coverage-*`, `--discovered-via`), `genkit add-entry` (named `--mention` + age guard), `genkit update-entry` (`--append-transcript`, `--verified-by`, `--add-mention`, `--add-file`), `genkit add-event` (12 facets, citation-enforced) |
 | **Hypotheses & Searches** | `genkit add-hypothesis`, `genkit update-hypothesis` (`--add-*` / `--remove-*`), `genkit verify-hypothesis`, `genkit log-search` (`--purpose`, `--person`, `--facet`, `--found-source`, `--minutes`) |
 | **Imaging & Migration** | `genkit intake` (gap/MD5 duplicate check + strips), `genkit crop` (0..1 fractions), `genkit import-gedcom`, `genkit import-scans` |
 | **Validation, Build & Telemetry** | `genkit validate`, `genkit build` (`--public`, `--strict`, `--check`), `genkit log-friction`, `genkit report-telemetry` (`--since <ISO>`) |

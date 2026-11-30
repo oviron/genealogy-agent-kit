@@ -67,15 +67,34 @@ def recommend_next(store: ProjectStore, *, now_ts: float | None = None) -> dict[
             )
 
     active_ready.sort(key=lambda item: (1 if item["over_timebox"] else 0, -item["score"], item["line_id"]))
+    rotation_cycle = int(board.get("rotation_cycle", 1) or 1)
+    cycle_complete = len(active_ready) >= 2 and all(item["over_timebox"] for item in active_ready)
 
     return {
         "generated_at": utc_now_iso(),
         "timebox_minutes": timebox,
+        "rotation_cycle": rotation_cycle,
+        "cycle_complete": cycle_complete,
         "recommended": active_ready[0] if active_ready else None,
         "ranked_ready_lines": active_ready,
         "lines_needing_queue_prep": needs_scout,
         "lines_over_timebox": [ln["id"] for ln in over_timebox],
     }
+
+
+def reset_rotation_cycle(store: ProjectStore) -> dict[str, Any]:
+    """Advance to the next rotation cycle and zero current_block_minutes on active lines (preserving total_minutes)."""
+    board = store.load_board()
+    new_cycle = int(board.get("rotation_cycle", 1) or 1) + 1
+    board["rotation_cycle"] = new_cycle
+    reset_lines: list[str] = []
+    for ln in board.get("lines", []):
+        if ln.get("status", "active") == "active":
+            ln["current_block_minutes"] = 0
+            if ln.get("id"):
+                reset_lines.append(ln["id"])
+    store.save_board(board)
+    return {"rotation_cycle": new_cycle, "reset_lines": reset_lines}
 
 
 def upsert_line(

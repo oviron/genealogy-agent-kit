@@ -138,6 +138,115 @@ class V02ReleaseTests(unittest.TestCase):
         self.assertEqual(rep["hypotheses"]["sprint_opened"], 2)
         self.assertEqual(rep["hypotheses"]["sprint_closed"], 1)
 
+    def test_update_entry_appends_blind_transcript_verified_by_mentions_and_files(self) -> None:
+        r_add = _cli(
+            "--json", "add-entry", "--project", str(self.root),
+            "--id", "E-0010", "--source-id", "S0001", "--kind", "census",
+            "--leaf", "l. 12", "--image", "12", "--date", "1842",
+            "--transcript", "Initial reading: head of household Ivan",
+            "--mention", "role=subject;name=Ivan;age=40",
+            "--actor", "judge",
+        )
+        self.assertEqual(r_add.returncode, 0, r_add.stderr)
+
+        r_upd = _cli(
+            "--json", "update-entry", "--project", str(self.root),
+            "--id", "E-0010",
+            "--append-transcript", "Blind partner reading: Ivan Sokolov / Sokolin [?]",
+            "--verified-by", "partner-blind",
+            "--add-mention", "role=lodger;name=Stepan Morozov;age=34;place=Sampleton",
+            "--add-file", "sources/1842_crop.jpg|crop",
+            "--add-file", "sources/1842_crop.jpg|crop",
+            "--append-note", "Surname ending ambiguous between Sokolov and Sokolin",
+            "--actor", "judge",
+        )
+        self.assertEqual(r_upd.returncode, 0, r_upd.stderr)
+        upd = json.loads(r_upd.stdout)
+        self.assertIn("Initial reading: head of household Ivan", upd["transcript"])
+        self.assertIn("Blind partner reading: Ivan Sokolov / Sokolin [?]", upd["transcript"])
+        self.assertEqual(upd["verified_by"], "partner-blind")
+        self.assertEqual(len(upd["mentions"]), 2)
+        self.assertEqual(upd["mentions"][1]["id"], "M2")
+        self.assertEqual(upd["mentions"][1]["role"], "lodger")
+        self.assertEqual(upd["mentions"][1]["age_reported"], "34")
+        self.assertEqual(upd["files"], [{"path": "sources/1842_crop.jpg", "role": "crop"}])
+        self.assertIn("Surname ending ambiguous", upd["notes"])
+        self.assertTrue(upd.get("updated_at"))
+
+    def test_log_search_auto_advances_rotation_cycle_and_next_reset_cycle(self) -> None:
+        self.store.save_board(
+            {
+                "version": 1,
+                "timebox_minutes": 60,
+                "lines": [
+                    {
+                        "id": "line-a",
+                        "name": "Line A",
+                        "status": "active",
+                        "priority": "normal",
+                        "owner": "claude",
+                        "current_block_minutes": 50,
+                        "total_minutes": 50,
+                        "ready_queue": ["Step A2"],
+                        "last_meaningful_at": "2026-11-30T11:00:00Z",
+                    },
+                    {
+                        "id": "line-b",
+                        "name": "Line B",
+                        "status": "active",
+                        "priority": "high",
+                        "owner": "claude",
+                        "current_block_minutes": 65,
+                        "total_minutes": 65,
+                        "ready_queue": ["Step B2"],
+                        "last_meaningful_at": "2026-11-30T10:00:00Z",
+                    },
+                    {
+                        "id": "line-offline",
+                        "name": "Line Offline",
+                        "status": "blocked",
+                        "priority": "normal",
+                        "owner": "claude",
+                        "current_block_minutes": 0,
+                        "total_minutes": 20,
+                        "ready_queue": [],
+                        "blocker": "Waiting for archive reply",
+                    },
+                ],
+            }
+        )
+        res = _cli(
+            "--json", "log-search", "--project", str(self.root),
+            "--actor", "claude", "--line", "line-a", "--question", "Q",
+            "--mode", "manual_eyes", "--outcome", "matches", "--covered-range", "1-10",
+            "--minutes", "15",
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        payload = json.loads(res.stdout)
+        self.assertTrue(payload["over_timebox"])
+        self.assertIn("cycle_advanced", payload)
+        self.assertEqual(payload["cycle_advanced"]["rotation_cycle"], 2)
+        self.assertEqual(set(payload["cycle_advanced"]["reset_lines"]), {"line-a", "line-b"})
+        self.assertEqual(payload["cycle_advanced"]["recommended"], "line-b")
+        self.assertFalse(payload["rotation_required"]["hard_cap_exceeded"])
+        self.assertTrue(payload["rotation_required"]["cycle_advanced"])
+
+        board = self.store.load_board()
+        by_id = {ln["id"]: ln for ln in board["lines"]}
+        self.assertEqual(board["rotation_cycle"], 2)
+        self.assertEqual(by_id["line-a"]["current_block_minutes"], 0)
+        self.assertEqual(by_id["line-a"]["total_minutes"], 65)
+        self.assertEqual(by_id["line-b"]["current_block_minutes"], 0)
+        self.assertEqual(by_id["line-b"]["total_minutes"], 65)
+        self.assertEqual(by_id["line-offline"]["status"], "blocked")
+
+        # Manual --reset-cycle advances to cycle 3
+        r_next = _cli("--json", "next", "--project", str(self.root), "--reset-cycle")
+        self.assertEqual(r_next.returncode, 0, r_next.stderr)
+        nxt = json.loads(r_next.stdout)
+        self.assertEqual(nxt["rotation_cycle"], 3)
+        self.assertEqual(nxt["cycle_reset"]["rotation_cycle"], 3)
+
 
 if __name__ == "__main__":
     unittest.main()

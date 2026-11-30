@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .adapters import install_claude_adapter, run_doctor
-from .board import recommend_next, upsert_line
+from .board import recommend_next, reset_rotation_cycle, upsert_line
 from .coverage import BIO_FACETS, FACET_TO_GEDCOM, build_coverage_report
 from .gedcom_export import export_gedcom, validate_gedcom_text
 from .html_export import export_html
@@ -153,13 +153,20 @@ def _cmd_status(args: argparse.Namespace) -> int:
 def _cmd_next(args: argparse.Namespace) -> int:
     t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
+    cycle_reset = reset_rotation_cycle(store) if getattr(args, "reset_cycle", False) else None
     rec = recommend_next(store)
+    if cycle_reset is not None:
+        rec["cycle_reset"] = cycle_reset
     _maybe_log(
         store,
         "cli_next",
         t0=t0,
         line=(rec.get("recommended") or {}).get("line_id", ""),
-        meta={"over_timebox": rec.get("lines_over_timebox", [])},
+        meta={
+            "over_timebox": rec.get("lines_over_timebox", []),
+            "cycle_complete": rec.get("cycle_complete", False),
+            **({"cycle_reset": cycle_reset["rotation_cycle"]} if cycle_reset is not None else {}),
+        },
     )
     _emit(rec, args.json)
     return 0
@@ -480,6 +487,73 @@ def _cmd_add_entry(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_update_entry(args: argparse.Namespace) -> int:
+    """Update an existing canonical entry card (transcript, blind verification notes, mentions, files)."""
+    import re
+
+    t0 = time.monotonic()
+    store = ProjectStore(Path(args.project))
+    entries = store.load_entries()
+    if args.id not in entries:
+        raise ValueError(f"Unknown entry: {args.id}")
+    entry = dict(entries[args.id])
+    if args.transcript is not None:
+        entry["transcript"] = args.transcript
+    for extra in args.append_transcript or []:
+        cleaned = extra.strip()
+        if not cleaned:
+            continue
+        cur = (entry.get("transcript") or "").rstrip()
+        entry["transcript"] = f"{cur}\n{cleaned}" if cur else cleaned
+    if args.verified_by is not None:
+        entry["verified_by"] = args.verified_by
+    if args.note is not None:
+        entry["notes"] = args.note
+    for extra_note in args.append_note or []:
+        cleaned = extra_note.strip()
+        if not cleaned:
+            continue
+        cur_note = (entry.get("notes") or "").rstrip()
+        entry["notes"] = f"{cur_note}\n{cleaned}" if cur_note else cleaned
+    if args.add_mention:
+        mentions = list(entry.get("mentions") or [])
+        max_idx = 0
+        for m in mentions:
+            match = re.match(r"^M(\d+)$", str(m.get("id") or ""))
+            if match:
+                max_idx = max(max_idx, int(match.group(1)))
+        next_idx = max(max_idx, len(mentions)) + 1
+        for spec in args.add_mention:
+            parsed = _parse_mention_spec(spec, next_idx)
+            next_idx += 1
+            mentions.append(parsed)
+        entry["mentions"] = mentions
+    if args.add_file:
+        files = list(entry.get("files") or [])
+        existing_paths = {str(f.get("path") or "") for f in files if isinstance(f, dict)}
+        for fspec in args.add_file:
+            if "|" in fspec:
+                fpath, frole = fspec.split("|", 1)
+                fpath, frole = fpath.strip(), frole.strip() or "crop"
+            else:
+                fpath, frole = fspec.strip(), "crop"
+            if fpath and fpath not in existing_paths:
+                files.append({"path": fpath, "role": frole})
+                existing_paths.add(fpath)
+        entry["files"] = files
+    entry["updated_at"] = utc_now_iso()
+    store.save_entry(entry)
+    _maybe_log(
+        store,
+        "cli_update_entry",
+        t0=t0,
+        actor=args.actor or args.verified_by or "",
+        meta={"id": entry["id"], "verified_by": entry.get("verified_by", ""), "mentions": len(entry.get("mentions") or [])},
+    )
+    _emit(entry, args.json)
+    return 0
+
+
 def _cmd_add_hypothesis(args: argparse.Namespace) -> int:
     t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
@@ -651,15 +725,34 @@ def _cmd_log_search(args: argparse.Namespace) -> int:
         emit_payload["over_timebox"] = block_min >= timebox
         if block_min >= timebox:
             rec = recommend_next(store)
-            top = rec.get("recommended")
-            if top and top.get("line_id") != args.line:
-                hard_cap = max(timebox, int(round(timebox * 1.5)))
-                emit_payload["rotation_required"] = {
-                    "switch_to": top["line_id"],
-                    "next_step": top.get("next_step", ""),
-                    "hard_cap_minutes": hard_cap,
-                    "hard_cap_exceeded": block_min >= hard_cap,
+            if rec.get("cycle_complete"):
+                cycle_info = reset_rotation_cycle(store)
+                rec_after = recommend_next(store)
+                top = rec_after.get("recommended")
+                emit_payload["cycle_advanced"] = {
+                    **cycle_info,
+                    "recommended": top["line_id"] if top else "",
+                    "next_step": (top or {}).get("next_step", ""),
                 }
+                if top and top.get("line_id") != args.line:
+                    hard_cap = max(timebox, int(round(timebox * 1.5)))
+                    emit_payload["rotation_required"] = {
+                        "switch_to": top["line_id"],
+                        "next_step": top.get("next_step", ""),
+                        "hard_cap_minutes": hard_cap,
+                        "hard_cap_exceeded": False,
+                        "cycle_advanced": True,
+                    }
+            else:
+                top = rec.get("recommended")
+                if top and top.get("line_id") != args.line:
+                    hard_cap = max(timebox, int(round(timebox * 1.5)))
+                    emit_payload["rotation_required"] = {
+                        "switch_to": top["line_id"],
+                        "next_step": top.get("next_step", ""),
+                        "hard_cap_minutes": hard_cap,
+                        "hard_cap_exceeded": block_min >= hard_cap,
+                    }
     _maybe_log(
         store,
         "cli_log_search",
@@ -931,6 +1024,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("next", help="Recommend next research line (anti-tunneling selector)")
     _add_proj(s)
+    s.add_argument("--reset-cycle", action="store_true", help="Advance rotation_cycle and zero current_block_minutes on active lines (preserving total_minutes)")
     s.set_defaults(func=_cmd_next)
 
     s = sub.add_parser("board-update", help="Create or update a research line on the portfolio board")
@@ -1032,6 +1126,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     s.add_argument("--actor")
     s.set_defaults(func=_cmd_add_entry)
+
+    s = sub.add_parser("update-entry", help="Update an existing entry card under data/entries/ (transcript, blind verification, mentions, files)")
+    _add_proj(s)
+    s.add_argument("--id", required=True, help="Entry ID to update (e.g. E-0001)")
+    s.add_argument("--transcript", help="Replace full transcript text")
+    s.add_argument("--append-transcript", action="append", help="Append line/paragraph to transcript (e.g. blind partner reading; repeatable)")
+    s.add_argument("--verified-by", help="Independent reader/partner identifier who verified this transcription")
+    s.add_argument("--note", help="Replace entry notes")
+    s.add_argument("--append-note", action="append", help="Append line to entry notes (repeatable)")
+    s.add_argument(
+        "--add-mention",
+        action="append",
+        help="Append verbatim mention (named 'role=...;name=...;place=...' or positional 'role|name[...]'; repeatable)",
+    )
+    s.add_argument("--add-file", action="append", help="Attach local scan/crop file as 'path' or 'path|role' (repeatable)")
+    s.add_argument("--actor", default="")
+    s.set_defaults(func=_cmd_update_entry)
 
     s = sub.add_parser("add-hypothesis", help="Create a competing hypothesis card under data/hypotheses/")
     _add_proj(s)
