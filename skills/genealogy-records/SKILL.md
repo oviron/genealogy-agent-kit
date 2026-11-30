@@ -31,7 +31,9 @@ genkit board-update --project ./my-tree --line line-a --remove-step "Step 1" --r
 
 # 2. Register sources (including discovered candidates), extract entries with FAN mentions, and add sourced life events
 genkit add-source --project ./my-tree --title "City Trade Directory 1912" --kind directory --status candidate --repository "Municipal Library" --coverage-place "Sample Town" --coverage-from 1912 --coverage-to 1912 --discovered-via catalog --line line-a
-genkit add-entry --project ./my-tree --source-id S0001 --kind directory --leaf "p. 44" --date "1912" --transcript "..." --mention "subject|Ivan Petrov|P0001||Main St 12|address+patronymic" --mention "neighbor|Petr Sidorov|||Main St 12" --actor judge
+genkit add-entry --project ./my-tree --source-id S0001 --kind directory --leaf "p. 44" --date "1912" --transcript "..." \
+  --mention "role=subject;name=Ivan Petrov;person_id=P0001;place=Main St 12;link_basis=address+patronymic" \
+  --mention "role=neighbor;name=Petr Sidorov;place=Main St 12" --actor judge
 genkit add-event --project ./my-tree --person P0001 --category occupation --value "Master blacksmith" --date "1912" --place "Sample Town" --entry E-0001
 genkit add-event --project ./my-tree --person P0001 --category residence --value "Main St, 12" --date "1912" --place "Sample Town" --entry E-0001
 
@@ -77,6 +79,8 @@ Imported records without formal `SOUR` tags are marked `needs_source_citation: t
 3. **Negative-search rigor:** empty searches must specify `mode` and bounds (`covered_range` or `query_variants`); accepted `negative_search` claims require at least one `manual_eyes` search with outcome `empty` or `homonyms_only`.
 4. **Contradiction resolution:** accepted hypotheses with `evidence_against` require a non-empty `decision_rationale`.
 5. **GEDCOM 5.5.1 compliance:** `HEAD.SUBM` pointing to `SUBM`, top-level `0 @S...@ SOUR`, UTF-8 lines ≤255 bytes (`CONT`/`CONC`), zero duplicate/dangling pointers.
-6. **Tunnel warning:** flags active lines exceeding the board `timebox_minutes` while other lines have ready queues.
+6. **Tunnel warning:** flags active lines exceeding the board `timebox_minutes` while other lines have ready queues (`log-search --minutes` also returns `rotation_required` with a `1.5×` hard cap).
+
+> **Shell hygiene:** never pipe `genkit` commands straight into `grep -o` without checking the exit code (`set -o pipefail` or inspecting raw output) — a downstream filter silently masks CLI validation errors.
 
 Read `reference/schema.md` for full JSON field definitions.

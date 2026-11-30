@@ -1,0 +1,143 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from genealogy_kit.store import ProjectStore
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _cli(*args: str) -> subprocess.CompletedProcess[str]:
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(REPO_ROOT / "src")
+    return subprocess.run(
+        [sys.executable, "-m", "genealogy_kit", *args],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+
+class V02ReleaseTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.store = ProjectStore(self.root)
+        self.store.init(title="V02 Release Test")
+        self.store.add_source({"id": "S0001", "title": "City Directory 1930"})
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_named_mention_parses_cleanly_and_positional_shift_is_rejected(self) -> None:
+        r_ok = _cli(
+            "--json", "add-entry", "--project", str(self.root),
+            "--id", "E-0001", "--source-id", "S0001", "--kind", "directory",
+            "--leaf", "p. 12", "--date", "1930",
+            "--mention", "role=subject;name=Ivan Petrov;age=38;place=Main St, 12, apt 4;link_basis=address+phone",
+            "--mention", "role=neighbor;name=Anna Sidorova;place=Main St, 14",
+        )
+        self.assertEqual(r_ok.returncode, 0, r_ok.stderr)
+        entry = json.loads(r_ok.stdout)
+        self.assertEqual(entry["mentions"][0]["role"], "subject")
+        self.assertEqual(entry["mentions"][0]["age_reported"], "38")
+        self.assertEqual(entry["mentions"][0]["place_as_written"], "Main St, 12, apt 4")
+        self.assertEqual(entry["mentions"][0]["link_basis"], "address+phone")
+        self.assertNotIn("age_reported", entry["mentions"][1])
+        self.assertEqual(entry["mentions"][1]["place_as_written"], "Main St, 14")
+
+        # Legacy positional format with shifted address in age slot must be rejected
+        r_bad = _cli(
+            "--json", "add-entry", "--project", str(self.root),
+            "--id", "E-0002", "--source-id", "S0001", "--kind", "directory",
+            "--leaf", "p. 13", "--date", "1930",
+            "--mention", "subject|Ivan Petrov||Main St, 12, apt 4",
+        )
+        self.assertNotEqual(r_bad.returncode, 0)
+        self.assertIn("Suspicious age_reported", r_bad.stderr)
+
+    def test_log_search_returns_rotation_required_with_hard_cap(self) -> None:
+        self.store.save_board(
+            {
+                "version": 1,
+                "timebox_minutes": 60,
+                "lines": [
+                    {
+                        "id": "line-a",
+                        "name": "Line A",
+                        "status": "active",
+                        "priority": "normal",
+                        "owner": "claude",
+                        "current_block_minutes": 80,
+                        "total_minutes": 80,
+                        "ready_queue": ["More A"],
+                    },
+                    {
+                        "id": "line-b",
+                        "name": "Line B",
+                        "status": "active",
+                        "priority": "high",
+                        "owner": "claude",
+                        "current_block_minutes": 10,
+                        "total_minutes": 10,
+                        "ready_queue": ["Start B"],
+                    },
+                ],
+            }
+        )
+        res = _cli(
+            "--json", "log-search", "--project", str(self.root),
+            "--actor", "claude", "--line", "line-a", "--question", "Q",
+            "--mode", "manual_eyes", "--outcome", "empty", "--covered-range", "1-10",
+            "--minutes", "15",
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        payload = json.loads(res.stdout)
+        self.assertTrue(payload["over_timebox"])
+        self.assertEqual(payload["rotation_required"]["switch_to"], "line-b")
+        self.assertEqual(payload["rotation_required"]["next_step"], "Start B")
+        self.assertEqual(payload["rotation_required"]["hard_cap_minutes"], 90)
+        self.assertTrue(payload["rotation_required"]["hard_cap_exceeded"])
+
+    def test_report_telemetry_separates_wall_clock_effort_and_hypothesis_churn(self) -> None:
+        tpath = self.root / ".genkit" / "telemetry.jsonl"
+        tpath.parent.mkdir(parents=True, exist_ok=True)
+        tpath.write_text(
+            "\n".join(
+                [
+                    json.dumps({"ts": "2026-11-30T10:00:00Z", "event": "cli_add_hypothesis", "ok": True, "meta": {}}),
+                    json.dumps({"ts": "2026-11-30T10:15:00Z", "event": "cli_add_hypothesis", "ok": True, "meta": {}}),
+                    json.dumps({"ts": "2026-11-30T10:30:00Z", "event": "cli_verify_hypothesis", "ok": True, "meta": {"decision": "accepted"}}),
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        spath = self.root / "data" / "searches.jsonl"
+        spath.write_text(
+            "\n".join(
+                [
+                    json.dumps({"id": "SRCH-0001", "timestamp": "2026-11-30T10:05:00Z", "actor": "claude", "line": "l1", "question": "q1", "mode": "manual_eyes", "outcome": "empty", "covered_range": "1-5", "minutes": 20}),
+                    json.dumps({"id": "SRCH-0002", "timestamp": "2026-11-30T10:25:00Z", "actor": "codex", "line": "l2", "question": "q2", "mode": "catalog_only", "outcome": "matches", "covered_range": "1-10", "minutes": 30}),
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        res = _cli("--json", "report-telemetry", "--project", str(self.root))
+        self.assertEqual(res.returncode, 0, res.stderr)
+        rep = json.loads(res.stdout)
+        self.assertEqual(rep["timing"]["wall_clock_minutes"], 30.0)
+        self.assertEqual(rep["timing"]["logged_effort_minutes_total"], 50)
+        self.assertEqual(rep["timing"]["logged_effort_by_actor"], {"claude": 20, "codex": 30})
+        self.assertEqual(rep["timing"]["empty_search_minutes_share"], 0.4)
+        self.assertEqual(rep["hypotheses"]["sprint_opened"], 2)
+        self.assertEqual(rep["hypotheses"]["sprint_closed"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -54,7 +54,7 @@ Agents have no wall clock. Trigger a short sync (≤10 lines) on concrete **even
 - **Independent gate (`verified_by != found_by`):** before accepting high-stakes claims, the Partner checks the primary entry, column header, and identity markers (for negative searches: range bounds, gaps, and control frames). Disagreements stay recorded on `H-0001.json` with both rationales.
 - **Two reads of one image ≠ two independent sources:** corroboration requires records of independent provenance.
 - **Never wait idle:** while Partner or Scouts run, the Judge works an independent track or prepares the next queue.
-- **Single commit owner:** only the Judge commits to git; workers return explicit file paths and any environment errors.
+- **Single commit owner & block cadence:** only the Judge commits to git; workers return explicit file paths and any environment errors. Commit completed logical blocks roughly every 20–30 minutes (avoid dozens of tiny per-entry micro-commits).
 
 ## On-Demand References
 

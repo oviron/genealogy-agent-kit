@@ -9,7 +9,7 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/release-v0.1.0-c89b3c?style=for-the-badge)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v0.2.0-c89b3c?style=for-the-badge)](CHANGELOG.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/oviron/genealogy-agent-kit/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/oviron/genealogy-agent-kit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38b2ac?style=for-the-badge)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
@@ -37,7 +37,7 @@
 | Типичная поломка в обычном чате | Как это решает `genealogy-agent-kit` |
 |---|---|
 | **Взрыв контекста от сканов:** главный агент читает сотни полных листов → десятки компакций и сгоревшие токены | **Контекстный файрвол:** Fetcher складывает кадры (`genkit intake`), дешёвый **слепой чтец** просеивает полосы, Судья смотрит только кропы (`genkit crop`), а хуки Claude механически блокируют чтение сырых сканов. |
-| **Туннельное зрение:** одна удачная плёнка съедает 10 часов, остальные 5 веток семьи стоят мёртвым грузом | **Портфельная доска анти-туннелирования:** `genkit next` держит таймбокс по каждой ветке, очередь `ready_queue`, блокеры и выдаёт сигнал `over_timebox: true`. |
+| **Туннельное зрение:** одна удачная плёнка съедает 10 часов, остальные 5 веток семьи стоят мёртвым грузом | **Портфельная доска анти-туннелирования:** `genkit next` держит таймбокс по каждой ветке, очередь `ready_queue`, блокеры, а `log-search --minutes` возвращает `rotation_required` с жёстким порогом `1.5×`. |
 | **Ложные «не найдено» и склейка однофамильцев:** совпадение ФИО объявляется фактом, пустой OCR — доказательством | **Доказательные ворота (GPS):** `genkit validate` требует `verified_by != found_by` для ключевых выводов, точные границы кадров для отрицательных поисков и ≥2 независимых признака (`link_basis`) для прессы и справочников. |
 | **Только «сухие даты» и только известные сайты:** агент ходит по одному списку порталов за метриками | **Source Discovery и полная биография:** 8-уровневая лестница хранителей для поиска новых баз вне `packs/`, 12 фасетов биографии через `genkit add-event` и аудит `genkit coverage --fan`. |
 | **Рассинхрон 6 файлов и битый GEDCOM:** ручная правка `people.md`, `STATUS.md`, `tree.ged`, `tree.html` плодит битые ссылки | **Единый канон в JSON → детерминированная сборка:** правки идут только в `data/` через `genkit`; `tree.ged` (GEDCOM 5.5.1), интерактивный `tree.html`, `people.md`, `sources.md` и `BOARD.md` собираются командой `genkit build`. |
@@ -233,7 +233,7 @@ my-family/
 |---|---|
 | **Старт и диагностика** | `genkit init`, `genkit configure`, `genkit install-adapter`, `genkit status`, `genkit doctor` |
 | **Доска и покрытие** | `genkit next`, `genkit board-update` (`--push-step`, `--remove-step`, `--clear-queue`, `--reset-block`), `genkit coverage` (`--person`, `--line`, `--fan`, `--gap-years`) |
-| **Данные и биография** | `genkit add-person` (безопасное слияние), `genkit add-source` (`--status`, `--kind`, `--coverage-*`, `--discovered-via`), `genkit add-entry` (`--mention`), `genkit add-event` (12 фасетов, проверка цитат) |
+| **Данные и биография** | `genkit add-person` (безопасное слияние), `genkit add-source` (`--status`, `--kind`, `--coverage-*`, `--discovered-via`), `genkit add-entry` (именованный `--mention "role=...;name=...;place=..."` + проверка возраста), `genkit add-event` (12 фасетов, проверка цитат) |
 | **Гипотезы и поиски** | `genkit add-hypothesis`, `genkit update-hypothesis` (`--add-*` / `--remove-*`), `genkit verify-hypothesis`, `genkit log-search` (`--purpose`, `--person`, `--facet`, `--found-source`, `--minutes`) |
 | **Сканы и миграция** | `genkit intake` (поиск пропусков/дублей MD5 + полосы), `genkit crop` (доли кадра `0..1`), `genkit import-gedcom`, `genkit import-scans` |
 | **Проверка, сборка и ретро** | `genkit validate`, `genkit build` (`--public`, `--strict`, `--check`), `genkit log-friction`, `genkit report-telemetry` (`--since <ISO>`) |
@@ -246,7 +246,7 @@ my-family/
 
 - **Защита живых людей:** `genkit build --public` скрывает всех живых и людей с `living: "unknown"` (без подтверждённой смерти) в GEDCOM, HTML и Markdown; вырезает `bio_notes`, `events[].note`, события с участием живых и недавние (<100 лет) записи с непривязанными упоминаниями третьих лиц; и не выгружает внутренние `BOARD.md` и `sources.md`.
 - **Уважение к правилам архивов:** в проекте **нет** парсеров-скрейперов, обхода капч, кражи куки, поиска по утекшим базам и сторонних корневых сертификатов. Всегда проверяйте правила архива перед скачиванием или отправкой сканов во внешние модели.
-- **Телеметрия без персональных данных:** `genkit` пишет только структурные метрики (счётчики команд, длительность, срабатывания хуков, коды ошибок валидации, долю времени на Source Discovery и заметки `log-friction` — без ФИО и текстов) в локальный `.genkit/telemetry.jsonl` (вне git). Команда `genkit report-telemetry --since <ISO> --json` даёт готовое инженерное ретро после каждого спринта.
+- **Телеметрия без персональных данных:** `genkit` пишет только структурные метрики (счётчики команд, реальное время отдельно от параллельных минут по акторам, срабатывания хуков, коды ошибок валидации, доли Source Discovery и пустых поисков, баланс открытия/закрытия гипотез и заметки `log-friction` — без ФИО и текстов) в локальный `.genkit/telemetry.jsonl` (вне git). Команда `genkit report-telemetry --since <ISO> --json` даёт готовое инженерное ретро после каждого спринта.
 
 ---
 

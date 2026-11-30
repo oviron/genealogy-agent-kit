@@ -2,6 +2,20 @@
 
 All notable changes to `genealogy-agent-kit` are documented in this file.
 
+## [0.2.0] - 2026-11-30
+
+Hardening release based on lessons from a 4-hour multi-agent autonomous sprint (`97` searches, `121` biographical events, `14` independently verified hypotheses).
+
+### CLI & Telemetry Improvements
+- **Named `--mention` syntax & age guard (`genkit add-entry`):** supports unambiguous `role=...;name=...;person_id=...;age=...;place=...;link_basis=...` (fully backward-compatible with legacy positional `|`) and rejects shifted/non-numeric `age_reported` values (such as street addresses accidentally shifted from an omitted `person_id`).
+- **Hard-cap rotation signal (`genkit log-search --minutes`):** when a line crosses its timebox and another active line has a ready queue, returns an explicit `rotation_required` object (`switch_to`, `next_step`, `hard_cap_minutes`, `hard_cap_exceeded` at `1.5× timebox`).
+- **Wall-clock vs parallel effort telemetry (`genkit report-telemetry --since`):** adds a `timing` block separating `wall_clock_minutes` from `logged_effort_minutes_total`, `logged_effort_by_actor`, and `empty_search_minutes_share`, plus `hypotheses.sprint_opened` / `hypotheses.sprint_closed` churn metrics.
+
+### Methodology, Packs & Guardrails
+- **`genealogy-research`:** check incoming archive/civil-registry replies at sprint start; enforce the `1.5× timebox` hard rotation cap when another line has autonomous work; prioritize closing open hypotheses over spawning unbounded leads.
+- **`access-and-privacy.md` & `packs/ru-empire`:** immediate 1-line user alert on browser extension disconnect (never let logged-in/paid tabs sit idle until sprint end); filter heavy DOM pages inside JS before returning to context; run a known-word control query on legacy catalogs before logging empty results (e.g., `fonds.stavarhiv.ru` requires `windows-1251` and silently returns zero on UTF-8).
+- **`genealogy-records` & `research-team`:** warn against hiding CLI errors behind `| grep` without `pipefail`; commit completed logical blocks roughly every 20–30 minutes instead of per-entry micro-commits.
+
 ## [0.1.0] - 2026-11-29
 
 First public open-source release, battle-tested across 6 live multi-agent archival sprints.

@@ -9,7 +9,7 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/release-v0.1.0-c89b3c?style=for-the-badge)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v0.2.0-c89b3c?style=for-the-badge)](CHANGELOG.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/oviron/genealogy-agent-kit/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/oviron/genealogy-agent-kit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38b2ac?style=for-the-badge)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
@@ -37,7 +37,7 @@ It does not stop at birth and death dates: it actively **discovers new archives,
 | Failure Mode in Plain Chat | How `genealogy-agent-kit` Fixes It |
 |---|---|
 | **Pixel-buffer blowup:** orchestrator reads hundreds of full-page scans → constant compactions | **Context Firewall:** Fetcher stages frames (`genkit intake`), cheap **Blind Reader** screens strips, Judge views single crops (`genkit crop`), and Claude hooks block raw scan `Read` calls mechanically. |
-| **Tunnel vision:** one promising film eats 10 hours while 5 other family branches stall | **Anti-Tunneling Portfolio Board:** `genkit next` enforces per-line timeboxes, tracks `ready_queue` + blockers, and flags `over_timebox: true` automatically. |
+| **Tunnel vision:** one promising film eats 10 hours while 5 other family branches stall | **Anti-Tunneling Portfolio Board:** `genkit next` enforces per-line timeboxes, tracks `ready_queue` + blockers, and `log-search --minutes` returns `rotation_required` with a `1.5×` hard rotation cap. |
 | **False "not found" & homonym merges:** name match becomes a "fact"; empty OCR treated as proof | **GPS Proof Gates:** `genkit validate` enforces `verified_by != found_by` on high-stakes claims, exact frame/range bounds on negative searches, and ≥2 independent identifiers (`link_basis`) for press/directory hits. |
 | **Vital-records tunnel & known-portal bias:** agent checks only pre-listed sites for birth/death dates | **Source Discovery & Full-Life Biography:** 8-level custodian ladder to find unknown repositories outside `packs/`, 12 biographical facets via `genkit add-event`, and `genkit coverage --fan` to expose gaps & recurring associates. |
 | **Six-file drift & broken GEDCOM:** hand-editing Markdown, HTML, and GEDCOM leaves dangling links | **Canonical JSON → Deterministic Build:** edit only `data/` via `genkit`; regenerate `tree.ged` (GEDCOM 5.5.1), interactive `tree.html`, `people.md`, `sources.md`, and `BOARD.md` with `genkit build`. |
@@ -233,7 +233,7 @@ my-family/
 |---|---|
 | **Setup & Health** | `genkit init`, `genkit configure`, `genkit install-adapter`, `genkit status`, `genkit doctor` |
 | **Portfolio & Coverage** | `genkit next`, `genkit board-update` (`--push-step`, `--remove-step`, `--clear-queue`, `--reset-block`), `genkit coverage` (`--person`, `--line`, `--fan`, `--gap-years`) |
-| **Records & Biography** | `genkit add-person` (merge-on-update), `genkit add-source` (`--status`, `--kind`, `--coverage-*`, `--discovered-via`), `genkit add-entry` (`--mention`), `genkit add-event` (12 facets, citation-enforced) |
+| **Records & Biography** | `genkit add-person` (merge-on-update), `genkit add-source` (`--status`, `--kind`, `--coverage-*`, `--discovered-via`), `genkit add-entry` (named `--mention "role=...;name=...;place=..."` + age guard), `genkit add-event` (12 facets, citation-enforced) |
 | **Hypotheses & Searches** | `genkit add-hypothesis`, `genkit update-hypothesis` (`--add-*` / `--remove-*`), `genkit verify-hypothesis`, `genkit log-search` (`--purpose`, `--person`, `--facet`, `--found-source`, `--minutes`) |
 | **Imaging & Migration** | `genkit intake` (gap/MD5 duplicate check + strips), `genkit crop` (0..1 fractions), `genkit import-gedcom`, `genkit import-scans` |
 | **Validation, Build & Telemetry** | `genkit validate`, `genkit build` (`--public`, `--strict`, `--check`), `genkit log-friction`, `genkit report-telemetry` (`--since <ISO>`) |
@@ -246,7 +246,7 @@ my-family/
 
 - **Living-person protection:** `--public` exports redact every `living: true` and `living: "unknown"` (without confirmed death) person across GEDCOM, HTML, and Markdown; strip private `bio_notes`, `events[].note`, living-touching events, and recent (<100 yr) entries mentioning unlinked third parties; and omit internal `BOARD.md` and `sources.md`.
 - **Archive Terms of Service:** this repository contains **zero** bulk scrapers, captcha bypasses, credential harvesters, leaked-database lookups, or bundled third-party root CAs. Always respect each archive's terms before downloading or processing scans.
-- **Zero-PII operational telemetry:** `genkit` logs structural metrics (command counts, durations, hook triggers, validation error codes, discovery time share, and user-logged `log-friction` notes — never names or transcripts) locally into gitignored `.genkit/telemetry.jsonl`. Run `genkit report-telemetry --since <ISO> --json` after a sprint to audit and improve your workflow.
+- **Zero-PII operational telemetry:** `genkit` logs structural metrics (command counts, wall-clock vs per-actor effort minutes, hook triggers, validation error codes, discovery & empty-search shares, hypothesis open/close balance, and `log-friction` notes — never names or transcripts) locally into gitignored `.genkit/telemetry.jsonl`. Run `genkit report-telemetry --since <ISO> --json` after a sprint to audit and improve your workflow.
 
 ---
 

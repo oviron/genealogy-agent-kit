@@ -356,12 +356,73 @@ def _cmd_add_source(args: argparse.Namespace) -> int:
     return 0
 
 
+def _validate_age_reported(age: str, raw_spec: str) -> str:
+    import re
+    cleaned = age.strip()
+    if not cleaned:
+        return ""
+    has_digit = bool(re.search(r"\d", cleaned))
+    looks_like_address = bool(
+        len(cleaned) > 25
+        or "," in cleaned
+        or re.search(r"(?i)\b(ул\.?|пер\.?|пр\.?|кв\.?|наб\.?|д\.|st\.?|ave\.?|apt\.?|rd\.?|str\.?)\b", cleaned)
+    )
+    if not has_digit or looks_like_address:
+        raise ValueError(
+            f"Suspicious age_reported '{cleaned}' in --mention '{raw_spec}' "
+            "(looks non-numeric or shifted from omitted positional person_id). "
+            "Use named syntax: --mention 'role=subject;name=...;place=...;link_basis=...'"
+        )
+    return cleaned
+
+
 def _parse_mention_spec(spec: str, idx: int) -> dict[str, Any]:
-    """Parse 'role|name_as_written|person_id?|age?|place?|link_basis?' into a mention dict."""
-    parts = [p.strip() for p in spec.split("|")]
+    """Parse named ('role=subject;name=...;place=...') or positional ('role|name[|pid|age|place|link_basis]') mention."""
+    raw = spec.strip()
+    # Detect named key=value syntax (delimited by ';' or '|')
+    delim = ";" if ";" in raw else ("|" if "|" in raw else "")
+    if delim and "=" in raw.split(delim, 1)[0]:
+        kv: dict[str, str] = {}
+        for chunk in raw.split(delim):
+            chunk = chunk.strip()
+            if not chunk:
+                continue
+            if "=" not in chunk:
+                raise ValueError(
+                    f"Invalid named --mention token '{chunk}' in '{spec}'. "
+                    "Expected key=value pairs (role, name, person_id, age, place, link_basis)."
+                )
+            k, v = chunk.split("=", 1)
+            kv[k.strip().lower()] = v.strip()
+        role = kv.get("role", "")
+        name = kv.get("name") or kv.get("name_as_written") or ""
+        if not role or not name:
+            raise ValueError(f"Named --mention '{spec}' requires at least role=... and name=...")
+        allowed_keys = {"role", "name", "name_as_written", "person_id", "pid", "age", "age_reported", "place", "place_as_written", "link_basis"}
+        unknown = sorted(set(kv.keys()) - allowed_keys)
+        if unknown:
+            raise ValueError(f"Unknown key(s) {unknown} in --mention '{spec}'. Allowed: role, name, person_id, age, place, link_basis.")
+        m: dict[str, Any] = {"id": f"M{idx}", "role": role, "name_as_written": name}
+        pid = kv.get("person_id") or kv.get("pid") or ""
+        if pid:
+            m["person_id"] = pid
+        age = kv.get("age") or kv.get("age_reported") or ""
+        if age:
+            m["age_reported"] = _validate_age_reported(age, spec)
+        place = kv.get("place") or kv.get("place_as_written") or ""
+        if place:
+            m["place_as_written"] = place
+        if kv.get("link_basis"):
+            m["link_basis"] = kv["link_basis"]
+        return m
+
+    parts = [p.strip() for p in raw.split("|")]
     if len(parts) < 2 or not parts[0] or not parts[1]:
-        raise ValueError(f"Invalid --mention '{spec}'. Expected 'role|name_as_written[|person_id|age|place|link_basis]'.")
-    m: dict[str, Any] = {
+        raise ValueError(
+            f"Invalid --mention '{spec}'. Use named 'role=...;name=...;place=...' "
+            "or positional 'role|name_as_written[|person_id|age|place|link_basis]'."
+        )
+    m = {
         "id": f"M{idx}",
         "role": parts[0],
         "name_as_written": parts[1],
@@ -369,7 +430,7 @@ def _parse_mention_spec(spec: str, idx: int) -> dict[str, Any]:
     if len(parts) > 2 and parts[2]:
         m["person_id"] = parts[2]
     if len(parts) > 3 and parts[3]:
-        m["age_reported"] = parts[3]
+        m["age_reported"] = _validate_age_reported(parts[3], spec)
     if len(parts) > 4 and parts[4]:
         m["place_as_written"] = parts[4]
     if len(parts) > 5 and parts[5]:
@@ -588,6 +649,17 @@ def _cmd_log_search(args: argparse.Namespace) -> int:
         block_min = int(updated_line.get("current_block_minutes", 0) or 0)
         emit_payload["line_block_minutes"] = block_min
         emit_payload["over_timebox"] = block_min >= timebox
+        if block_min >= timebox:
+            rec = recommend_next(store)
+            top = rec.get("recommended")
+            if top and top.get("line_id") != args.line:
+                hard_cap = max(timebox, int(round(timebox * 1.5)))
+                emit_payload["rotation_required"] = {
+                    "switch_to": top["line_id"],
+                    "next_step": top.get("next_step", ""),
+                    "hard_cap_minutes": hard_cap,
+                    "hard_cap_exceeded": block_min >= hard_cap,
+                }
     _maybe_log(
         store,
         "cli_log_search",
@@ -953,7 +1025,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--date")
     s.add_argument("--calendar", default="gregorian")
     s.add_argument("--transcript")
-    s.add_argument("--mention", action="append", help="Verbatim mention 'role|name_as_written[|person_id|age|place|link_basis]' (repeatable)")
+    s.add_argument(
+        "--mention",
+        action="append",
+        help="Verbatim mention: named 'role=subject;name=...;person_id=...;age=...;place=...;link_basis=...' (preferred) or positional 'role|name[|pid|age|place|link_basis]'",
+    )
     s.add_argument("--actor")
     s.set_defaults(func=_cmd_add_entry)
 

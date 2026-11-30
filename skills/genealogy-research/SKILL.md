@@ -15,7 +15,7 @@ Check `project.json` (via `genkit status`). If `project.json` does not exist or 
 3. **Browser, access & privacy rules:** which browser channel for authenticated archives, plus living-person privacy and archive ToS policy.
 4. **Starting point:** fresh seed (user's starting family facts) or migrating an existing GEDCOM / scans directory (`genkit import-gedcom`, `genkit import-scans`).
 
-Persist the answers once via `genkit init` + `genkit configure ... --complete-onboarding`, then run `genkit doctor` at the start of every sprint (and verify live browser sessions for login portals before committing to a browser track). Every subsequent session and compaction reads `project.json` and `BOARD.md` automatically.
+Persist the answers once via `genkit init` + `genkit configure ... --complete-onboarding`, then run `genkit doctor` at the start of every sprint, **check for incoming archive/civil-registry replies** (and update `requests/`), and verify live browser sessions for login portals before committing to a browser track. Every subsequent session and compaction reads `project.json` and `BOARD.md` automatically.
 
 ## 1. Seed & Intake (First 15 Minutes)
 
@@ -27,7 +27,8 @@ Persist the answers once via `genkit init` + `genkit configure ... --complete-on
 
 - Every active research line needs a **ready queue** (at least one concrete next check) and a **timebox** (default 60 min).
 - Before starting or resuming a block — and immediately after any context compaction — run `genkit next` and read `BOARD.md`, **never** resume blindly from the last scanned page.
-- If a line consumes its timebox without a new ancestor, confirmed link, closed question, or newly unlocked source, rotate to the line returned by `genkit next` (or record explicitly why staying is cheaper).
+- If a line consumes its timebox without a new ancestor, confirmed link, closed question, or newly unlocked source, rotate to the line returned by `genkit next` (or record explicitly why staying is cheaper). **Hard cap (`1.5× timebox`, default 90 min):** whenever `genkit log-search --minutes` returns `rotation_required.hard_cap_exceeded: true` and another active line has a ready queue that does not wait on the user, you MUST rotate immediately.
+- Prioritize **closing open hypotheses** over spawning new ones: measure progress by hypotheses resolved (`sprint_closed`), not only new leads opened.
 - While a browser or paid window is busy on Line A, prepare call numbers, inventories, open-web searches, and archive requests for Lines B and C in parallel.
 - Every progress update to the user includes **one line per active branch** (even if blocked: why + unblock trigger).
 
