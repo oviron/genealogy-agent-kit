@@ -281,6 +281,10 @@ li { margin: 3px 0; }
     const d = ev.date && typeof ev.date === "object" ? (ev.date.raw || ev.date.value || "") : (ev.date || "");
     return [d, ev.place || ""].filter(Boolean).join(" — ");
   }
+  function fmtVital(ev) {
+    if (!ev || typeof ev !== "object") return "";
+    return [fmtEvent(ev), ev.value || ""].filter(Boolean).join(" — ");
+  }
 
   function renderDetail(id) {
     selectedId = id;
@@ -325,9 +329,9 @@ li { margin: 3px 0; }
     detailEl.innerHTML = `
       <h2 style="margin:0 0 4px;font-family:Georgia,serif">${esc(p.name)}</h2>
       <div style="margin-bottom:10px"><span class="badge ${esc(p.confidence)}">${esc(p.confidence)}</span> <span style="color:var(--ink-2);font-size:13px">${esc(p.id)} · ${esc(p.years)}</span></div>
-      ${fmtEvent(p.birth) ? `<div><b>Birth:</b> ${esc(fmtEvent(p.birth))}</div>` : ""}
-      ${fmtEvent(p.death) ? `<div><b>Death:</b> ${esc(fmtEvent(p.death))}</div>` : ""}
-      ${fmtEvent(p.burial) ? `<div><b>Burial:</b> ${esc(fmtEvent(p.burial))}</div>` : ""}
+      ${fmtVital(p.birth) ? `<div><b>Birth:</b> ${esc(fmtVital(p.birth))}</div>` : ""}
+      ${fmtVital(p.death) ? `<div><b>Death:</b> ${esc(fmtVital(p.death))}</div>` : ""}
+      ${fmtVital(p.burial) ? `<div><b>Burial:</b> ${esc(fmtVital(p.burial))}</div>` : ""}
       <div class="section"><h3>Relations</h3>
         <div><b>Parents:</b> ${linkList(parents)}</div>
         <div><b>Spouse(s):</b> ${linkList(spouses)}</div>

@@ -2,6 +2,16 @@
 
 All notable changes to `genealogy-agent-kit` are documented in this file.
 
+## [0.2.2] - 2026-11-30
+
+Bugfix & prevention release ensuring vital events (`birth`, `death`, `burial`) never get buried inside `events[]` and dropped from `tree.html` year spans, `people.md` headers, or living-person status.
+
+### Fixes & Guardrails
+- **Automatic vital-event routing (`store.add_event` & `genkit add-event`):** primary vital events (`BIRT`/`DEAT`/`BURI` or `type`/`category` in `birth`/`death`/`burial`, excluding secondary memorial plaques with `gedcom_tag=EVEN`) are now automatically merged into top-level `person.birth` / `person.death` / `person.burial` instead of creating orphaned entries in `events[]`, and `death`/`burial` automatically sets `living: false` when `living` was `unknown`.
+- **Entry citations on `genkit add-person`:** added repeatable `--entry E-XXXX` to `add-person` (attaching to `person.source_entries` and any `--birth-*`/`--death-*`/`--burial-*` passed, with merge-safe citation preservation).
+- **Validation guard (`VITAL_EVENT_IN_EVENTS`):** `genkit validate` now warns whenever a legacy or manually edited `people.json` has a primary `birth`/`death`/`burial` event trapped inside `events[]`.
+- **Rich vital rendering (`html_export` & `gedcom_export`):** `tree.html` card headers now display `value` alongside date/place on `Birth`/`Death`/`Burial`, and local GEDCOM preserves vital `value` notes cleanly without duplicating `1 DEAT`/`1 BURI`.
+
 ## [0.2.1] - 2026-11-30
 
 Sprint 8 follow-up release (`5` hypotheses closed, `0` opened, `0` validation errors) addressing blind manuscript verification, entry-card updates, cycle rotation, and archive keepalive edge cases.

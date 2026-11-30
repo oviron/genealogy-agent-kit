@@ -250,6 +250,8 @@ def _emit_event(
         out.extend(_wrap_gedcom_value(2, "DATE", dstr, allow_conc=False))
     if event.get("place"):
         out.extend(_wrap_gedcom_value(2, "PLAC", str(event["place"]), allow_conc=False))
+    if not is_custom and tag not in ATTRIBUTE_VALUE_TAGS and event.get("value") and not public:
+        out.extend(_wrap_gedcom_value(2, "NOTE", str(event["value"])))
     if event.get("note") and not public:
         out.extend(_wrap_gedcom_value(2, "NOTE", str(event["note"])))
     _emit_source_citations(2, event.get("source_entries", []), entries, people, out, used_sources, public=public)

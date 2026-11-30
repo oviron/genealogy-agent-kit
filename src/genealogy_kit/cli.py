@@ -213,12 +213,19 @@ def _cmd_add_person(args: argparse.Namespace) -> int:
         living_val = True
     elif args.living == "false":
         living_val = False
+    entry_refs = list(getattr(args, "entry", None) or [])
+    if entry_refs:
+        known_entries = store.load_entries()
+        for eid in entry_refs:
+            if eid not in known_entries:
+                raise ValueError(f"Unknown entry_id: {eid}")
     person: dict[str, Any] = {
         "names": {k: v for k, v in (("given", args.given), ("patronymic", args.patronymic), ("surname", args.surname), ("maiden", args.maiden)) if v},
         "sex": args.sex,
         "living": living_val,
         "confidence": args.confidence,
         "bio_notes": [args.note] if args.note else [],
+        "source_entries": list(entry_refs),
     }
     if args.id:
         person["id"] = args.id
@@ -226,11 +233,13 @@ def _cmd_add_person(args: argparse.Namespace) -> int:
         person["birth"] = {
             **({"date": {"raw": args.birth_date, "calendar": args.calendar, "kind": "exact", "value": args.birth_date}} if args.birth_date else {}),
             **({"place": args.birth_place} if args.birth_place else {}),
+            **({"source_entries": list(entry_refs)} if entry_refs else {}),
         }
     if args.death_date or args.death_place:
         person["death"] = {
             **({"date": {"raw": args.death_date, "calendar": args.calendar, "kind": "exact", "value": args.death_date}} if args.death_date else {}),
             **({"place": args.death_place} if args.death_place else {}),
+            **({"source_entries": list(entry_refs)} if entry_refs else {}),
         }
         if args.living == "unknown":
             person["living"] = False
@@ -238,6 +247,7 @@ def _cmd_add_person(args: argparse.Namespace) -> int:
         person["burial"] = {
             **({"date": {"raw": args.burial_date, "calendar": args.calendar, "kind": "exact", "value": args.burial_date}} if args.burial_date else {}),
             **({"place": args.burial_place} if args.burial_place else {}),
+            **({"source_entries": list(entry_refs)} if entry_refs else {}),
         }
         if args.living == "unknown":
             person["living"] = False
@@ -282,7 +292,13 @@ def _cmd_add_event(args: argparse.Namespace) -> int:
                 "value": args.date,
             }
         category = (args.category or "").strip().lower()
-        ged_tag = (args.gedcom_tag or FACET_TO_GEDCOM.get(category, "EVEN")).upper()
+        vital_tag_map = {"birth": "BIRT", "death": "DEAT", "burial": "BURI"}
+        ged_tag = (
+            args.gedcom_tag
+            or vital_tag_map.get(category)
+            or vital_tag_map.get((args.type or "").strip().lower())
+            or FACET_TO_GEDCOM.get(category, "EVEN")
+        ).upper()
         event = {
             **({"category": category} if category else {}),
             "type": args.type or category or ged_tag,
@@ -1064,13 +1080,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--burial-place")
     s.add_argument("--calendar", default="gregorian")
     s.add_argument("--note")
+    s.add_argument("--entry", action="append", help="Supporting E-XXXX entry ID (repeatable; attaches to person and any birth/death/burial passed)")
     s.set_defaults(func=_cmd_add_person)
 
     s = sub.add_parser("add-event", help="Add a sourced biographical event (residence, occupation, education, press, service, etc.) to a person")
     _add_proj(s)
     s.add_argument("--from-json", help="Load event JSON from file")
     s.add_argument("--person", help="Target person ID (e.g. P0001)")
-    s.add_argument("--category", choices=list(BIO_FACETS) + ["other"], help="Biographical facet category")
+    s.add_argument("--category", choices=list(BIO_FACETS) + ["birth", "death", "other"], help="Biographical facet category (or birth/death/burial, auto-routed to top-level person fields)")
     s.add_argument("--type", help="Human-readable event label (defaults to category)")
     s.add_argument("--gedcom-tag", help="Optional explicit GEDCOM 5.5.1 tag (RESI, OCCU, EDUC, RELI, PROP, IMMI, EMIG, EVEN, ...)")
     s.add_argument("--value", help="Attribute value (e.g. occupation title, school name, award name, street address)")

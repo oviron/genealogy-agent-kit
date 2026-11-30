@@ -351,7 +351,19 @@ class ProjectStore:
             for ev_key in ("birth", "death", "burial"):
                 if isinstance(person.get(ev_key), dict) and person[ev_key]:
                     merged_ev = dict(existing.get(ev_key) or {})
-                    merged_ev.update({k: v for k, v in person[ev_key].items() if v is not None and v != ""})
+                    ev_refs = list(merged_ev.get("source_entries") or [])
+                    for eid in person[ev_key].get("source_entries") or []:
+                        if eid and eid not in ev_refs:
+                            ev_refs.append(eid)
+                    merged_ev.update(
+                        {
+                            k: v
+                            for k, v in person[ev_key].items()
+                            if k != "source_entries" and v is not None and v != ""
+                        }
+                    )
+                    if ev_refs:
+                        merged_ev["source_entries"] = ev_refs
                     existing[ev_key] = merged_ev
             for list_field in ("bio_notes", "source_entries"):
                 cur = list(existing.get(list_field) or [])
@@ -412,6 +424,19 @@ class ProjectStore:
         self.save_sources(sources)
         return source
 
+    @staticmethod
+    def _detect_vital_field(event: dict[str, Any]) -> str | None:
+        """Map primary vital events (BIRT/DEAT/BURI) to top-level person fields (birth/death/burial)."""
+        tag = str(event.get("gedcom_tag") or "").strip().upper()
+        typ = str(event.get("type") or "").strip().lower()
+        if tag == "BIRT" or (typ == "birth" and tag in ("", "BIRT", "EVEN")):
+            return "birth"
+        if tag == "DEAT" or (typ == "death" and tag in ("", "DEAT", "EVEN")):
+            return "death"
+        if tag == "BURI" or (typ == "burial" and tag in ("", "BURI", "EVEN")):
+            return "burial"
+        return None
+
     def add_event(self, person_id: str, event: dict[str, Any]) -> dict[str, Any]:
         people = self.load_people()
         if person_id not in people:
@@ -423,6 +448,31 @@ class ProjectStore:
                 raise ValueError(f"Unknown entry_id in event: {eid}")
 
         p = people[person_id]
+        vital_field = self._detect_vital_field(event)
+        if vital_field is not None:
+            merged = dict(p.get(vital_field) or {})
+            for key in ("date", "place", "value", "note", "confidence"):
+                val = event.get(key)
+                if val not in (None, "", {}):
+                    merged[key] = val
+            cur_refs = list(merged.get("source_entries") or [])
+            for eid in ev_entries:
+                if eid not in cur_refs:
+                    cur_refs.append(eid)
+            if cur_refs:
+                merged["source_entries"] = cur_refs
+            if vital_field == "death" and not (merged.get("date") or merged.get("place")) and merged.get("value"):
+                merged["confirmed"] = True
+            p[vital_field] = merged
+            if vital_field in ("death", "burial") and p.get("living") in (None, "", "unknown"):
+                p["living"] = False
+            p_refs = p.setdefault("source_entries", [])
+            for eid in ev_entries:
+                if eid not in p_refs:
+                    p_refs.append(eid)
+            self.save_people(people)
+            return merged
+
         events = p.setdefault("events", [])
 
         def _norm_key(ev: dict[str, Any]) -> tuple[str, str, str, str, str]:

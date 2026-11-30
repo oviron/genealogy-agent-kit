@@ -247,6 +247,89 @@ class V02ReleaseTests(unittest.TestCase):
         self.assertEqual(nxt["rotation_cycle"], 3)
         self.assertEqual(nxt["cycle_reset"]["rotation_cycle"], 3)
 
+    def test_add_event_routes_vital_events_to_top_level_and_sets_living_false(self) -> None:
+        self.store.add_person({"id": "P0001", "names": {"given": "Alexey", "surname": "Orlov"}, "living": "unknown"})
+        self.store.add_entry(
+            {
+                "id": "E-0020",
+                "source_id": "S0001",
+                "kind": "certificate",
+                "citation": {"leaf": "p. 1"},
+                "date": {"raw": "1925-07-01", "calendar": "gregorian", "kind": "exact", "value": "1925-07-01"},
+            }
+        )
+        # Death recorded via add-event must populate top-level person.death and set living=False without duplicating in events[]
+        r_death = _cli(
+            "--json", "add-event", "--project", str(self.root),
+            "--person", "P0001", "--type", "death", "--gedcom-tag", "DEAT",
+            "--value", "Died while employed at textile mill",
+            "--date", "1918-04-12", "--place", "Sampletown", "--entry", "E-0020",
+        )
+        self.assertEqual(r_death.returncode, 0, r_death.stderr)
+
+        r_burial = _cli(
+            "--json", "add-event", "--project", str(self.root),
+            "--person", "P0001", "--category", "burial",
+            "--value", "North Cemetery, plot 5", "--place", "Sampletown", "--entry", "E-0020",
+        )
+        self.assertEqual(r_burial.returncode, 0, r_burial.stderr)
+
+        p = self.store.load_people()["P0001"]
+        self.assertIs(p["living"], False)
+        self.assertEqual(p["death"]["date"]["value"], "1918-04-12")
+        self.assertEqual(p["death"]["place"], "Sampletown")
+        self.assertEqual(p["death"]["value"], "Died while employed at textile mill")
+        self.assertEqual(p["death"]["source_entries"], ["E-0020"])
+        self.assertEqual(p["burial"]["place"], "Sampletown")
+        self.assertEqual(p["burial"]["value"], "North Cemetery, plot 5")
+        self.assertEqual(p["events"], [])
+        self.assertIn("E-0020", p["source_entries"])
+
+        # Build outputs and verify year span & single DEAT tag
+        r_build = _cli("--json", "build", "--project", str(self.root), "--strict")
+        self.assertEqual(r_build.returncode, 0, r_build.stderr)
+        html = (self.root / "tree.html").read_text(encoding="utf-8")
+        ged = (self.root / "tree.ged").read_text(encoding="utf-8")
+        md = (self.root / "people.md").read_text(encoding="utf-8")
+        self.assertIn("? – 1918", html)
+        self.assertIn("1918-04-12", md)
+        self.assertIn("**Death:**", md)
+        self.assertEqual(ged.count("1 DEAT"), 1)
+        self.assertEqual(ged.count("1 BURI"), 1)
+
+    def test_add_person_entry_citation_and_validate_warns_misplaced_vital_event(self) -> None:
+        self.store.add_entry(
+            {
+                "id": "E-0021",
+                "source_id": "S0001",
+                "kind": "vital",
+                "citation": {"leaf": "p. 2"},
+                "date": {"raw": "1890-05-01", "calendar": "gregorian", "kind": "exact", "value": "1890-05-01"},
+            }
+        )
+        r_add = _cli(
+            "--json", "add-person", "--project", str(self.root),
+            "--id", "P0002", "--given", "Maria", "--surname", "Kuznetsova",
+            "--birth-date", "1890-05-01", "--birth-place", "Sampletown",
+            "--entry", "E-0021",
+        )
+        self.assertEqual(r_add.returncode, 0, r_add.stderr)
+        p = json.loads(r_add.stdout)
+        self.assertEqual(p["birth"]["source_entries"], ["E-0021"])
+        self.assertIn("E-0021", p["source_entries"])
+
+        # Simulate legacy misplaced DEAT inside events[] -> validate must emit VITAL_EVENT_IN_EVENTS warning
+        people = self.store.load_people()
+        people["P0002"]["events"].append(
+            {"type": "death", "gedcom_tag": "DEAT", "date": {"value": "1955"}, "source_entries": ["E-0021"]}
+        )
+        self.store.save_people(people)
+        r_val = _cli("--json", "validate", "--project", str(self.root))
+        self.assertEqual(r_val.returncode, 0, r_val.stderr)
+        val = json.loads(r_val.stdout)
+        codes = [i["code"] for i in val["issues"]]
+        self.assertIn("VITAL_EVENT_IN_EVENTS", codes)
+
 
 if __name__ == "__main__":
     unittest.main()

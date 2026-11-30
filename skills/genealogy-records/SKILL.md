@@ -38,6 +38,7 @@ genkit add-entry --project ./my-tree --source-id S0001 --kind directory --leaf "
 genkit update-entry --project ./my-tree --id E-0001 --append-transcript "Blind partner reading: ..." --verified-by partner-agent --add-file "sources/p44_crop.jpg|crop" --actor judge
 genkit add-event --project ./my-tree --person P0001 --category occupation --value "Master blacksmith" --date "1912" --place "Sample Town" --entry E-0001
 genkit add-event --project ./my-tree --person P0001 --category residence --value "Main St, 12" --date "1912" --place "Sample Town" --entry E-0001
+# Note: birth/death/burial passed to either `add-person --entry E-XXXX` or `add-event` (BIRT/DEAT/BURI) automatically populate top-level person.birth/death/burial (and set living=false on death/burial).
 
 # 3. Record every search pass — targeted, discovery (`sources_found`), or enrichment (`--person`/`--facet`) + `--minutes`
 genkit log-search --project ./my-tree --actor scout --line line-a --purpose discovery --question "Directories & press for Sample Town 1900-1925" --target-url "https://library.example/catalog" --mode catalog_only --outcome sources_found --found-source S0001 --minutes 15

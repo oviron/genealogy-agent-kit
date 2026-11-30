@@ -196,6 +196,16 @@ def validate_project(store: ProjectStore, strict_files: bool = False) -> list[Va
                                 "Biographical event has no cited source_entry.",
                             )
                         )
+                vital_field = ProjectStore._detect_vital_field(ev)
+                if vital_field is not None:
+                    issues.append(
+                        ValidationIssue(
+                            "warning",
+                            "VITAL_EVENT_IN_EVENTS",
+                            f"{pid}.events[{idx}]",
+                            f"Vital event '{vital_field}' is stored in events[] instead of top-level person.{vital_field} (omitted from tree.html years/header); move it to person.{vital_field}.",
+                        )
+                    )
 
         if p.get("living") == "unknown" and not has_confirmed_death(p):
             issues.append(
