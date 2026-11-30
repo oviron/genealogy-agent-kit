@@ -9,7 +9,7 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/release-v0.2.2-c89b3c?style=for-the-badge)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v0.2.3-c89b3c?style=for-the-badge)](CHANGELOG.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/oviron/genealogy-agent-kit/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/oviron/genealogy-agent-kit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-38b2ac?style=for-the-badge)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)

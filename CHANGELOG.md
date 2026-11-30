@@ -2,6 +2,19 @@
 
 All notable changes to `genealogy-agent-kit` are documented in this file.
 
+## [0.2.3] - 2026-12-01
+
+Polish & hardening release from a 6-hour continuous multi-agent marathon sprint (`366.8` wall-clock minutes, `107` searches, `0` validation errors, `20` `update-entry` calls).
+
+### CLI & Validation Fixes
+- **Strict `files` validation on `add-entry` & safe reporting in `validate`:** `store.add_entry` now rejects bare strings in `files` (requiring `{path, ...}` objects with an actionable error message), and `genkit validate` reports malformed legacy `files` entries as `INVALID_MEDIA_ENTRY` naming `<E-ID>.files[i]` instead of crashing with `AttributeError`.
+- **Automatic output extension in `genkit crop`:** when `--output` omits a file extension, `genkit crop` inherits the input image's extension (defaulting to `.jpg`) before appending `_crop`, preventing `ffmpeg` format errors.
+- **Date qualifier parsing in `genkit add-person` & `add-event`:** strings like `ABT 1788`, `~1850`, `ca. 1820`, `BEF 1910`, `AFT 1895`, or `BET 1880 AND 1885` are now automatically parsed into structured `kind` (`estimated` / `before` / `after` / `range`) and clean `value` / `from` / `to` instead of `kind: "exact"`.
+
+### Methodology & Regional Packs
+- **`genealogy-research`:** always cross-check queued `ready_queue` steps against `data/searches.jsonl` and `data/sources.json` (by call number, address, or volume/years) before starting a pass or Source Discovery to avoid re-scanning already-covered volumes.
+- **`packs/ru-empire` & `packs/ru-soviet`:** added FamilySearch `/search/orchestration/catalog/<id>` tip for catalog records with >100 films, direct `curl` image URL pattern for NLR *Ves Leningrad* (`vivaldi.nlr.ru/<book_id>/page/<n>/image/235`), and Pskov KAISA (`archpskov.kaisa.ru`) fond structure (`ф. 39`, `ф. 867`, `ф. Р-3006`, `ф. Р-2175`).
+
 ## [0.2.2] - 2026-11-30
 
 Bugfix & prevention release ensuring vital events (`birth`, `death`, `burial`) never get buried inside `events[]` and dropped from `tree.html` year spans, `people.md` headers, or living-person status.

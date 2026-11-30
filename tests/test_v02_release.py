@@ -330,6 +330,79 @@ class V02ReleaseTests(unittest.TestCase):
         codes = [i["code"] for i in val["issues"]]
         self.assertIn("VITAL_EVENT_IN_EVENTS", codes)
 
+    def test_add_entry_rejects_string_files_and_validate_reports_invalid_media_entry(self) -> None:
+        bad_json = self.root / "bad_entry.json"
+        bad_json.write_text(
+            json.dumps(
+                {
+                    "id": "E-0030",
+                    "source_id": "S0001",
+                    "kind": "vital",
+                    "citation": {"leaf": "p. 10"},
+                    "files": ["sources/scan1.jpg"],
+                }
+            ),
+            encoding="utf-8",
+        )
+        r_bad = _cli("--json", "add-entry", "--project", str(self.root), "--from-json", str(bad_json))
+        self.assertNotEqual(r_bad.returncode, 0)
+        self.assertIn("files[0]", r_bad.stderr)
+
+        # Simulate legacy/manual entry JSON with bare string in files -> validate must report INVALID_MEDIA_ENTRY cleanly
+        (self.root / "data" / "entries" / "E-0031.json").write_text(
+            json.dumps(
+                {
+                    "id": "E-0031",
+                    "source_id": "S0001",
+                    "kind": "vital",
+                    "citation": {"leaf": "p. 11"},
+                    "files": ["sources/legacy.jpg"],
+                    "mentions": [],
+                }
+            ),
+            encoding="utf-8",
+        )
+        r_val = _cli("--json", "validate", "--project", str(self.root))
+        self.assertNotEqual(r_val.returncode, 0)
+        val = json.loads(r_val.stdout)
+        invalid = [i for i in val["issues"] if i["code"] == "INVALID_MEDIA_ENTRY"]
+        self.assertEqual(len(invalid), 1)
+        self.assertEqual(invalid[0]["target"], "E-0031.files[0]")
+
+    def test_add_person_parses_date_qualifiers_and_crop_inherits_extension(self) -> None:
+        r_p = _cli(
+            "--json", "add-person", "--project", str(self.root),
+            "--id", "P0010", "--given", "Nikolai", "--surname", "Volkov",
+            "--birth-date", "ABT 1812",
+            "--death-date", "BEF 1880",
+            "--burial-date", "BET 1875 AND 1879",
+        )
+        self.assertEqual(r_p.returncode, 0, r_p.stderr)
+        p = json.loads(r_p.stdout)
+        self.assertEqual(p["birth"]["date"]["kind"], "estimated")
+        self.assertEqual(p["birth"]["date"]["value"], "1812")
+        self.assertEqual(p["death"]["date"]["kind"], "before")
+        self.assertEqual(p["death"]["date"]["value"], "1880")
+        self.assertEqual(p["burial"]["date"]["kind"], "range")
+        self.assertEqual(p["burial"]["date"]["from"], "1875")
+        self.assertEqual(p["burial"]["date"]["to"], "1879")
+
+        # Unit test crop extension inheritance via monkeypatching subprocess.run
+        from unittest.mock import patch
+        from genealogy_kit import intake
+
+        captured: list[list[str]] = []
+        with patch("genealogy_kit.intake.shutil.which", return_value="/usr/bin/ffmpeg"), patch(
+            "genealogy_kit.intake.subprocess.run", side_effect=lambda cmd, **kw: captured.append(cmd)
+        ):
+            out = intake.crop_entry(
+                self.root / "frame.png",
+                self.root / "out_crop",
+                x=0.1, y=0.1, w=0.5, h=0.5,
+            )
+        self.assertEqual(out.suffix, ".png")
+        self.assertTrue(captured and captured[0][-1].endswith(".png"))
+
 
 if __name__ == "__main__":
     unittest.main()

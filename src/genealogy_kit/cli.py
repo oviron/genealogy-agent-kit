@@ -205,6 +205,48 @@ def _cmd_board_update(args: argparse.Namespace) -> int:
     return 0
 
 
+def _build_date_obj(raw: str, calendar: str = "gregorian", explicit_kind: str | None = None) -> dict[str, Any]:
+    """Parse date qualifiers (ABT/CA/~/ок., BEF/BEFORE/до, AFT/AFTER/после, BET..AND/..) into structured DateObj."""
+    import re
+
+    text = raw.strip()
+    if explicit_kind and explicit_kind != "exact":
+        return {"raw": text, "calendar": calendar, "kind": explicit_kind, "value": text}
+
+    m_bet = re.match(r"(?i)^BET\.?\s+(.+?)\s+AND\s+(.+)$", text)
+    if m_bet:
+        return {
+            "raw": text,
+            "calendar": calendar,
+            "kind": "range",
+            "from": m_bet.group(1).strip(),
+            "to": m_bet.group(2).strip(),
+        }
+    if ".." in text:
+        left, right = text.split("..", 1)
+        left, right = left.strip(), right.strip()
+        if left or right:
+            return {
+                "raw": text,
+                "calendar": calendar,
+                "kind": "range",
+                **({"from": left} if left else {}),
+                **({"to": right} if right else {}),
+            }
+
+    for pattern, kind in (
+        (r"(?i)^(?:ABT\.?|CA\.?|CIRCA|EST\.?|ОК\.?|ОКОЛО)\s+(.+)$", "estimated"),
+        (r"^~\s*(.+)$", "estimated"),
+        (r"(?i)^(?:BEF\.?|BEFORE|ДО)\s+(.+)$", "before"),
+        (r"(?i)^(?:AFT\.?|AFTER|ПОСЛЕ)\s+(.+)$", "after"),
+    ):
+        m = re.match(pattern, text)
+        if m:
+            return {"raw": text, "calendar": calendar, "kind": kind, "value": m.group(1).strip()}
+
+    return {"raw": text, "calendar": calendar, "kind": "exact", "value": text}
+
+
 def _cmd_add_person(args: argparse.Namespace) -> int:
     t0 = time.monotonic()
     store = ProjectStore(Path(args.project))
@@ -231,13 +273,13 @@ def _cmd_add_person(args: argparse.Namespace) -> int:
         person["id"] = args.id
     if args.birth_date or args.birth_place:
         person["birth"] = {
-            **({"date": {"raw": args.birth_date, "calendar": args.calendar, "kind": "exact", "value": args.birth_date}} if args.birth_date else {}),
+            **({"date": _build_date_obj(args.birth_date, args.calendar)} if args.birth_date else {}),
             **({"place": args.birth_place} if args.birth_place else {}),
             **({"source_entries": list(entry_refs)} if entry_refs else {}),
         }
     if args.death_date or args.death_place:
         person["death"] = {
-            **({"date": {"raw": args.death_date, "calendar": args.calendar, "kind": "exact", "value": args.death_date}} if args.death_date else {}),
+            **({"date": _build_date_obj(args.death_date, args.calendar)} if args.death_date else {}),
             **({"place": args.death_place} if args.death_place else {}),
             **({"source_entries": list(entry_refs)} if entry_refs else {}),
         }
@@ -245,7 +287,7 @@ def _cmd_add_person(args: argparse.Namespace) -> int:
             person["living"] = False
     if args.burial_date or args.burial_place:
         person["burial"] = {
-            **({"date": {"raw": args.burial_date, "calendar": args.calendar, "kind": "exact", "value": args.burial_date}} if args.burial_date else {}),
+            **({"date": _build_date_obj(args.burial_date, args.calendar)} if args.burial_date else {}),
             **({"place": args.burial_place} if args.burial_place else {}),
             **({"source_entries": list(entry_refs)} if entry_refs else {}),
         }
@@ -285,12 +327,7 @@ def _cmd_add_event(args: argparse.Namespace) -> int:
                 **({"to": args.date_to} if args.date_to else {}),
             }
         elif args.date:
-            date_obj = {
-                "raw": args.date,
-                "calendar": args.calendar,
-                "kind": args.date_kind or "exact",
-                "value": args.date,
-            }
+            date_obj = _build_date_obj(args.date, args.calendar, args.date_kind)
         category = (args.category or "").strip().lower()
         vital_tag_map = {"birth": "BIRT", "death": "DEAT", "burial": "BURI"}
         ged_tag = (
@@ -869,11 +906,14 @@ def _cmd_intake(args: argparse.Namespace) -> int:
 
 
 def _cmd_crop(args: argparse.Namespace) -> int:
+    in_path = Path(args.input)
     out_path = Path(args.output)
+    if not out_path.suffix:
+        out_path = out_path.with_suffix(in_path.suffix or ".jpg")
     if not out_path.stem.lower().endswith("_crop"):
         out_path = out_path.with_name(f"{out_path.stem}_crop{out_path.suffix}")
     out = crop_entry(
-        Path(args.input),
+        in_path,
         out_path,
         x=args.x,
         y=args.y,

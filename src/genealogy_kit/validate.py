@@ -277,11 +277,25 @@ def validate_project(store: ProjectStore, strict_files: bool = False) -> list[Va
             mpid = m.get("person_id")
             if mpid and mpid not in people:
                 issues.append(ValidationIssue("error", "BROKEN_MENTION_PERSON", eid, f"Mention links missing person '{mpid}'."))
-        for fobj in entry.get("files", []):
-            rel = fobj.get("path", "")
-            if rel and not (store.root / rel).exists():
-                sev = "error" if strict_files else "warning"
-                issues.append(ValidationIssue(sev, "MISSING_MEDIA_FILE", eid, f"Referenced file does not exist: {rel}"))
+        files_field = entry.get("files", [])
+        if not isinstance(files_field, list):
+            issues.append(ValidationIssue("error", "INVALID_MEDIA_ENTRY", eid, "Entry 'files' must be a list of objects."))
+        else:
+            for idx, fobj in enumerate(files_field):
+                if not isinstance(fobj, dict):
+                    issues.append(
+                        ValidationIssue(
+                            "error",
+                            "INVALID_MEDIA_ENTRY",
+                            f"{eid}.files[{idx}]",
+                            f"Media file entry must be an object with 'path' (e.g. {{\"path\": \"...\", \"role\": \"crop\"}}), got {type(fobj).__name__}.",
+                        )
+                    )
+                    continue
+                rel = fobj.get("path", "")
+                if rel and not (store.root / rel).exists():
+                    sev = "error" if strict_files else "warning"
+                    issues.append(ValidationIssue(sev, "MISSING_MEDIA_FILE", eid, f"Referenced file does not exist: {rel}"))
 
     # 5. Hypotheses & independent verification gates
     for hid, hyp in hypotheses.items():

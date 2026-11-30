@@ -204,6 +204,8 @@ def crop_entry(
         raise RuntimeError("ffmpeg not found in PATH.")
     input_image = Path(input_image)
     output_image = Path(output_image)
+    if not output_image.suffix:
+        output_image = output_image.with_suffix(input_image.suffix or ".jpg")
     output_image.parent.mkdir(parents=True, exist_ok=True)
     vf = f"crop=iw*{w}:ih*{h}:iw*{x}:ih*{y},scale={width_px}:-1,eq=contrast={contrast}:brightness={brightness}"
     subprocess.run([ffmpeg, "-loglevel", "error", "-y", "-i", str(input_image), "-vf", vf, str(output_image)], check=True)

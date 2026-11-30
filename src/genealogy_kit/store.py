@@ -524,7 +524,15 @@ class ProjectStore:
         eid = validate_safe_id(entry.get("id") or next_prefixed_id(entries.keys(), "E-"), "entry_id")
         entry["id"] = eid
         entry.setdefault("mentions", [])
-        entry.setdefault("files", [])
+        files = entry.setdefault("files", [])
+        if not isinstance(files, list):
+            raise ValueError(f"Entry '{eid}' field 'files' must be a list of objects ({{path, role/kind, title}}).")
+        for idx, fobj in enumerate(files):
+            if not isinstance(fobj, dict) or not isinstance(fobj.get("path"), str) or not fobj["path"].strip():
+                raise ValueError(
+                    f"Entry '{eid}' files[{idx}] must be an object with a non-empty 'path' string "
+                    f"(e.g. {{\"path\": \"sources/crop.jpg\", \"role\": \"crop\"}}), got {type(fobj).__name__}: {fobj!r}."
+                )
         entry.setdefault("created_at", utc_now_iso())
         self.save_entry(entry)
         return entry
