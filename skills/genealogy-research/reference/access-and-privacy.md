@@ -4,7 +4,7 @@
 
 - **Read collection terms before starting:** check restrictions on geographic access, downloading, automated extraction, external OCR/AI processing, and redistribution (including pushing scans to cloud Git/LFS hosts).
 - **Disclose restrictions to the user upfront** and let the user choose their compliant workflow (online viewer only, archive reading room, official paid copy order, or formal inquiry).
-- **Never bypass security controls:** no captcha solving/bypassing, no unauthorized bulk scraping, no credential harvesting, no paywall evasion, no leaked/breached databases.
+- **Never bypass security controls or burst-fetch archive viewers:** no captcha solving/bypassing, no unauthorized bulk scraping, no credential harvesting, no paywall evasion, no leaked/breached databases. On authenticated archive viewers, **never burst-load 50–100+ page images per minute** (e.g., via scripted loops over image IDs) — portals treat rapid image bursts as scraping and can **deactivate the user's account**. Keep batches small (**≤15–20 images with pauses**) and locate target sections via catalog annotations and sparse probes instead of sequential sweeping.
 - **TLS & certificates:** rely on the operating system trust store. Never disable TLS certificate verification (`-k` / `verify=False`) and never bundle third-party root certificates in shared repositories. Check expired certificates with `openssl s_client` and report them as a site failure.
 
 ## 2. "Site Unavailable" Diagnostic Checklist

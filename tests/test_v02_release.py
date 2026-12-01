@@ -489,6 +489,64 @@ class V02ReleaseTests(unittest.TestCase):
         self.assertIn("P0020 — Dmitry Karpov", pub_people)  # confirmed deceased via burial
         self.assertIn("P0022 — Living (Private)", pub_people)  # unknown senior remains strictly redacted
 
+    def test_v025_partner_run_blind_anonymizes_image_filenames(self) -> None:
+        brief = self.root / "team" / "tasks" / "T-0001.md"
+        brief.parent.mkdir(parents=True, exist_ok=True)
+        brief.write_text("Transcribe image_01 verbatim.\n", encoding="utf-8")
+        crop = self.root / "sources" / "1814-marriage-suspected-petrova_crop.jpg"
+        crop.parent.mkdir(parents=True, exist_ok=True)
+        crop.write_bytes(b"\xff\xd8\xff\xd9")
+
+        # Create a fake codex binary that records its CLI args and checks the temp image exists
+        bin_dir = self.root / "fakebin"
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        args_log = self.root / "codex_args.txt"
+        fake_codex = bin_dir / "codex"
+        fake_codex.write_text(
+            "#!/bin/sh\n"
+            f'printf "%s\\n" "$@" > "{args_log}"\n'
+            'while [ "$#" -gt 0 ]; do\n'
+            '  if [ "$1" = "-i" ]; then\n'
+            '    test -f "$2" || exit 9\n'
+            '    shift 2\n'
+            '  elif [ "$1" = "-o" ]; then\n'
+            '    printf "BLIND_OK\\n" > "$2"\n'
+            '    shift 2\n'
+            '  else\n'
+            '    shift\n'
+            '  fi\n'
+            'done\n',
+            encoding="utf-8",
+        )
+        fake_codex.chmod(0o755)
+
+        env = dict(os.environ)
+        env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
+        out_md = self.root / "team" / "out" / "T-0001.md"
+        res = subprocess.run(
+            [
+                "sh",
+                str(REPO_ROOT / "adapters" / "generic" / "partner-run.sh"),
+                "--workspace", str(self.root),
+                "--brief", str(brief),
+                "--out", str(out_md),
+                "--engine", "codex",
+                "--blind",
+                "--image", str(crop),
+            ],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("Blind image map: image_01.jpg <-", res.stderr)
+        logged_args = args_log.read_text(encoding="utf-8")
+        self.assertIn("image_01.jpg", logged_args)
+        self.assertNotIn("suspected-petrova", logged_args)
+        # Verify temp blind directory was cleaned up on exit
+        blind_path = next(ln for ln in logged_args.splitlines() if ln.endswith("image_01.jpg"))
+        self.assertFalse(Path(blind_path).parent.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

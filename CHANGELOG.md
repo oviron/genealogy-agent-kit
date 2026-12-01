@@ -2,6 +2,14 @@
 
 All notable changes to `genealogy-agent-kit` are documented in this file.
 
+## [0.2.5] - 2026-12-01
+
+Safety & blind-verification hardening release from Sprint 10 (`236.4` min, `+16` persons, `0` validation errors).
+
+### Anti-Ban & Blind-Reading Safeguards
+- **Archive viewer rate-limiting & anti-ban guard (`access-and-privacy.md` & `packs/ru-empire/metric-books.md`):** explicitly bans burst-loading ~50–100+ page images per minute on authenticated archive portals (`spbarchives.ru` and similar viewers deactivate accounts as anti-scraping protection). Caps batches to ≤15–20 images with pauses and requires locating sections via catalog card annotations and sparse probes.
+- **Blind image anonymization (`adapters/generic/partner-run.sh --blind`):** new POSIX-shell `--blind` flag (implies `--fresh`) automatically copies attached `--image` crops into a temporary directory under neutral names (`image_01.jpg`, `image_02.jpg`, ...), prints the mapping to `stderr` for the Judge, and cleans up on exit — preventing expected surnames/patronymics in crop filenames from leaking into blind partner readings (`research-team` SKILL & brief templates updated accordingly).
+
 ## [0.2.4] - 2026-12-01
 
 Person-level balance & blind-spot detection release preventing multi-sprint skew toward a few "hot" individuals while quieter deceased relatives remain at zero entries and zero searches.

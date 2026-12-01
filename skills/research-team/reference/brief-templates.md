@@ -57,7 +57,7 @@ Input manifest: `<path>/manifest.json` (contains exact frame IDs, strip paths, a
 
 ## 3. Adversarial / Peer Verification Brief (Partner Model)
 
-> **Strict Blind-Reading Rule (Manuscripts & Scans):** When verifying handwritten scans/crops, NEVER paste the Judge's transcription or expected spelling into the prompt — priming causes confirmation bias. Send ONLY the attached crop(s) + neutral locator/questions, collect the blind transcription first, then compare against the Judge's reading and record divergences with `genkit update-entry --append-transcript`.
+> **Strict Blind-Reading Rule (Manuscripts & Scans):** When verifying handwritten scans/crops, NEVER paste the Judge's transcription or expected spelling into the prompt **or leak it in the attached `-i` filename** (e.g., `1814-ivanov_crop.jpg`) — priming causes confirmation bias. Run `adapters/generic/partner-run.sh --blind --image ...` (which copies images to neutral `image_01.jpg`, `image_02.jpg` temp files automatically), send ONLY the anonymized crop(s) + neutral locator/questions, collect the blind transcription first, then compare against the Judge's reading and record divergences with `genkit update-entry --append-transcript`.
 
 ```markdown
 # Task T-0001 — Independent Verification of <H-ID>

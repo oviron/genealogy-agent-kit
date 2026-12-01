@@ -3,7 +3,7 @@
 # Supports: codex | claude | custom (via GENKIT_PARTNER_CMD)
 # Usage:
 #   partner-run.sh --workspace /path/to/tree --brief team/tasks/T-0001.md --out team/out/T-0001.md \
-#     [--engine codex|claude|custom] [--fresh] [--image path/to/crop1.jpg ...]
+#     [--engine codex|claude|custom] [--fresh] [--blind] [--image path/to/crop1.jpg ...]
 set -eu
 
 WORKSPACE="."
@@ -11,6 +11,7 @@ BRIEF=""
 OUT=""
 ENGINE="${GENKIT_PARTNER_ENGINE:-codex}"
 FRESH=0
+BLIND=0
 
 ORIG_COUNT="$#"
 i=0
@@ -24,6 +25,7 @@ while [ "$i" -lt "$ORIG_COUNT" ]; do
     --out) OUT="$1"; shift; i=$((i + 1)) ;;
     --engine) ENGINE="$1"; shift; i=$((i + 1)) ;;
     --fresh) FRESH=1 ;;
+    --blind) BLIND=1; FRESH=1 ;;
     --image)
       img="$1"
       shift
@@ -35,11 +37,42 @@ while [ "$i" -lt "$ORIG_COUNT" ]; do
 done
 
 if [ -z "$BRIEF" ] || [ -z "$OUT" ]; then
-  echo "Usage: partner-run.sh --workspace <dir> --brief <file> --out <file> [--engine codex|claude|custom] [--fresh] [--image <file>]" >&2
+  echo "Usage: partner-run.sh --workspace <dir> --brief <file> --out <file> [--engine codex|claude|custom] [--fresh] [--blind] [--image <file>]" >&2
   exit 2
 fi
 
 cd "$WORKSPACE"
+
+BLIND_DIR=""
+cleanup_blind() {
+  if [ -n "$BLIND_DIR" ] && [ -d "$BLIND_DIR" ]; then
+    rm -rf "$BLIND_DIR"
+  fi
+}
+
+if [ "$BLIND" -eq 1 ] && [ "$#" -gt 0 ]; then
+  BLIND_DIR="$(mktemp -d "${TMPDIR:-/tmp}/genkit-blind.XXXXXX")"
+  trap cleanup_blind EXIT INT TERM
+  PAIR_TOTAL="$#"
+  j=0
+  img_idx=0
+  while [ "$j" -lt "$PAIR_TOTAL" ]; do
+    flag="$1"
+    img="$2"
+    shift 2
+    j=$((j + 2))
+    img_idx=$((img_idx + 1))
+    case "$img" in
+      *.*) ext="${img##*.}" ;;
+      *) ext="jpg" ;;
+    esac
+    anon_name="$(printf 'image_%02d.%s' "$img_idx" "$ext")"
+    anon_path="$BLIND_DIR/$anon_name"
+    cp "$img" "$anon_path"
+    echo "Blind image map: $anon_name <- $img" >&2
+    set -- "$@" "$flag" "$anon_path"
+  done
+fi
 
 STATE_DIR=".genkit"
 THREAD_FILE="$STATE_DIR/partner.thread"
