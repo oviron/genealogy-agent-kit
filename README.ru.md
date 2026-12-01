@@ -19,6 +19,7 @@
 [![Любая страна](https://img.shields.io/badge/География-Любая%20страна%20%2B%20паки-1e293b?style=flat-square)](skills/genealogy-research/packs/PACK_TEMPLATE.md)
 [![GEDCOM 5.5.1](https://img.shields.io/badge/Экспорт-GEDCOM%205.5.1%20%C2%B7%20HTML%20%C2%B7%20Markdown-1e293b?style=flat-square)](skills/genealogy-records/SKILL.md)
 [![Приватность](https://img.shields.io/badge/Приватность---public%20редакция-1e293b?style=flat-square)](skills/genealogy-research/reference/access-and-privacy.md)
+[![Веб-атлас](https://img.shields.io/badge/Веб--атлас-genealogy--atlas-8e3b2e?style=flat-square)](https://github.com/oviron/genealogy-atlas)
 
 </div>
 
@@ -128,6 +129,18 @@ genkit doctor --project ~/my-family
 независимые линии в `data/board.json`, сделай 20-минутный Source Discovery за пределами
 готовых паков по каждой ветке и проверяй все ключевые выводы в чистом контексте.
 ```
+
+---
+
+## Интерактивный веб-атлас (родственный проект)
+
+Команда `genkit build` собирает автономный однофайловый `tree.html`. Для полноценной визуальной работы — жёсткого разделения отцовской и материнской ветвей с режимом **«Прямые предки»**, интерактивной **карты переездов (Leaflet + OpenStreetMap)**, линий жизни на таймлайне, лайтбокса для чтения рукописных сканов рядом с расшифровками и клиентского публичного режима — используйте отдельный проект **[`oviron/genealogy-atlas`](https://github.com/oviron/genealogy-atlas)** ([**Live Demo**](https://oviron.github.io/genealogy-atlas/)):
+
+- **100% в браузере:** просто перетащите папку проекта `genkit` (`data/` + `sources/`), `.zip`, `tree.ged` или `tree.html` в окно браузера — данные и сканы не покидают ваш компьютер.
+- **Прямое подключение при локальном исследовании:**
+  ```sh
+  GENKIT_WORKSPACE=~/my-family npm run dev
+  ```
 
 ---
 

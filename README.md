@@ -19,6 +19,7 @@
 [![Country-Agnostic](https://img.shields.io/badge/Regions-Country--Agnostic%20%2B%20Packs-1e293b?style=flat-square)](skills/genealogy-research/packs/PACK_TEMPLATE.md)
 [![GEDCOM 5.5.1](https://img.shields.io/badge/Export-GEDCOM%205.5.1%20%C2%B7%20HTML%20%C2%B7%20Markdown-1e293b?style=flat-square)](skills/genealogy-records/SKILL.md)
 [![Privacy-by-Default](https://img.shields.io/badge/Privacy---public%20Redaction-1e293b?style=flat-square)](skills/genealogy-research/reference/access-and-privacy.md)
+[![Web Atlas](https://img.shields.io/badge/Web%20Atlas-genealogy--atlas-8e3b2e?style=flat-square)](https://github.com/oviron/genealogy-atlas)
 
 </div>
 
@@ -128,6 +129,18 @@ record my starting family facts verbatim as `user_reported`, split the research 
 independent lines on `data/board.json`, run a 20-minute Source Discovery sweep beyond
 known packs for each line, and verify every high-stakes claim in a clean context.
 ```
+
+---
+
+## Interactive Web Atlas (Companion Project)
+
+`genkit build` outputs a single zero-dependency `tree.html` inside your workspace. For richer visual exploration — strict paternal/maternal branch columns with a **Direct Ancestors** mode, curved **Leaflet migration maps**, lifespan timelines, high-resolution scan lightbox with side-by-side citations, and client-side Public Mode — use the companion **[`oviron/genealogy-atlas`](https://github.com/oviron/genealogy-atlas)** web app ([**Live Demo**](https://oviron.github.io/genealogy-atlas/)):
+
+- **100% client-side:** drag-and-drop your `genkit` workspace folder (`data/` + `sources/`), `.zip`, `tree.ged`, or `tree.html` directly into the browser — nothing is uploaded anywhere.
+- **Direct local dev mounting:** run alongside your research workspace without copying personal data:
+  ```sh
+  GENKIT_WORKSPACE=~/my-family npm run dev
+  ```
 
 ---
 
