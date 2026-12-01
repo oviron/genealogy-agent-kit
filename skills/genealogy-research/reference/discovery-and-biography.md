@@ -47,7 +47,7 @@ Run biographical enrichment on **deceased / identity-anchored persons (`fact`, `
 11. `media` — portraits, group photos, document scans.
 12. `associates` — FAN club captured via `entry.mentions`.
 
-Run `genkit coverage --person P0001 --fan` (local/private only) to spot **unsearched facets**, **timeline gaps ≥10 years**, **candidate sources never searched**, and **recurring FAN names**. Never chase a 100% score — `searched_empty` is a valid, honest outcome.
+Run `genkit coverage --person P0001 --fan` (local/private only) to spot **unsearched facets**, **timeline gaps ≥10 years**, **candidate sources never searched**, **under-researched deceased people (`under_researched_people` — blind spots with 0–1 entries/searches)**, **unknown-status seniors (`unknown_living_review`, born ≥95 years ago)**, and **recurring FAN names**. Never chase a 100% score — `searched_empty` is a valid, honest outcome. Always pass `--person <PID>` to `genkit log-search` when searching for a specific individual so per-person balance tracking stays accurate.
 
 ## 3. GPS Guardrails for Press, Context & FAN Club
 

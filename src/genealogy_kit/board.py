@@ -70,6 +70,10 @@ def recommend_next(store: ProjectStore, *, now_ts: float | None = None) -> dict[
     rotation_cycle = int(board.get("rotation_cycle", 1) or 1)
     cycle_complete = len(active_ready) >= 2 and all(item["over_timebox"] for item in active_ready)
 
+    from .coverage import find_blind_spots
+
+    blind_spots = find_blind_spots(store, limit=5)
+
     return {
         "generated_at": utc_now_iso(),
         "timebox_minutes": timebox,
@@ -79,6 +83,8 @@ def recommend_next(store: ProjectStore, *, now_ts: float | None = None) -> dict[
         "ranked_ready_lines": active_ready,
         "lines_needing_queue_prep": needs_scout,
         "lines_over_timebox": [ln["id"] for ln in over_timebox],
+        "blind_spot_people": blind_spots["under_researched_people"],
+        "unknown_living_review": blind_spots["unknown_living_review"],
     }
 
 

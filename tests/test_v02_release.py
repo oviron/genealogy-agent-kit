@@ -403,6 +403,92 @@ class V02ReleaseTests(unittest.TestCase):
         self.assertEqual(out.suffix, ".png")
         self.assertTrue(captured and captured[0][-1].endswith(".png"))
 
+    def test_v024_burial_confirms_death_and_surfaces_blind_spots_in_coverage_next_and_board(self) -> None:
+        # P0020: living='unknown' but has attested burial -> must be treated as deceased & appear in blind spots!
+        self.store.add_person(
+            {
+                "id": "P0020",
+                "names": {"given": "Dmitry", "surname": "Karpov"},
+                "living": "unknown",
+                "burial": {"place": "North Cemetery (urn)"},
+                "families_as_spouse": ["F0001"],
+            }
+        )
+        # P0021: infant death (1880-1881) -> must NOT clutter under_researched_people
+        self.store.add_person(
+            {
+                "id": "P0021",
+                "names": {"given": "Infant", "surname": "Karpov"},
+                "living": False,
+                "birth": {"date": {"value": "1880"}},
+                "death": {"date": {"value": "1881"}},
+            }
+        )
+        # P0022: senior born 1924 with living='unknown' and no death/burial -> stays protected, flagged in unknown_living_review
+        self.store.add_person(
+            {
+                "id": "P0022",
+                "names": {"given": "Senior", "surname": "Karpov"},
+                "living": "unknown",
+                "birth": {"date": {"value": "1924"}},
+            }
+        )
+        # P0023: well-researched deceased person (4 entries, 5 searches) -> must NOT appear in under_researched_people
+        self.store.add_person(
+            {
+                "id": "P0023",
+                "names": {"given": "WellStudied", "surname": "Karpov"},
+                "living": False,
+                "birth": {"date": {"value": "1890"}},
+                "death": {"date": {"value": "1960"}},
+                "burial": {"place": "City Cemetery"},
+                "families_as_child": ["F0001"],
+            }
+        )
+        for idx in range(1, 5):
+            eid = f"E-010{idx}"
+            self.store.add_entry({"id": eid, "source_id": "S0001", "kind": "vital", "citation": {"leaf": f"p. {idx}"}})
+            self.store.add_event("P0023", {"category": "residence", "value": f"Addr {idx}", "date": {"value": str(1910 + idx)}, "source_entries": [eid]})
+        for idx in range(5):
+            self.store.append_search(
+                {"actor": "claude", "line": "l1", "person_id": "P0023", "question": f"Q{idx}", "mode": "manual_eyes", "outcome": "matches", "covered_range": "1-5"}
+            )
+
+        r_cov = _cli("--json", "coverage", "--project", str(self.root))
+        self.assertEqual(r_cov.returncode, 0, r_cov.stderr)
+        cov = json.loads(r_cov.stdout)
+        under_ids = [u["person_id"] for u in cov["under_researched_people"]]
+        self.assertIn("P0020", under_ids)
+        self.assertNotIn("P0021", under_ids)  # infant death skipped
+        self.assertNotIn("P0022", under_ids)  # unknown without burial/death stays protected
+        self.assertNotIn("P0023", under_ids)  # well-researched person skipped
+
+        unk_ids = [u["person_id"] for u in cov["unknown_living_review"]]
+        self.assertIn("P0022", unk_ids)
+        self.assertNotIn("P0020", unk_ids)
+
+        # genkit next also surfaces blind_spot_people & unknown_living_review
+        r_nxt = _cli("--json", "next", "--project", str(self.root))
+        self.assertEqual(r_nxt.returncode, 0, r_nxt.stderr)
+        nxt = json.loads(r_nxt.stdout)
+        self.assertIn("P0020", [u["person_id"] for u in nxt["blind_spot_people"]])
+        self.assertIn("P0022", [u["person_id"] for u in nxt["unknown_living_review"]])
+
+        # Private BOARD.md renders Blind Spots table, while --public build still protects P0022
+        r_bld = _cli("--json", "build", "--project", str(self.root))
+        self.assertEqual(r_bld.returncode, 0, r_bld.stderr)
+        board_md = (self.root / "BOARD.md").read_text(encoding="utf-8")
+        self.assertIn("Blind Spots — Under-Researched Deceased People", board_md)
+        self.assertIn("P0020", board_md)
+        self.assertIn("P0022", board_md)
+
+        pub_dir = self.root / "pub"
+        r_pub = _cli("--json", "build", "--project", str(self.root), "--public", "--out-dir", str(pub_dir))
+        self.assertEqual(r_pub.returncode, 0, r_pub.stderr)
+        pub_people = (pub_dir / "people.md").read_text(encoding="utf-8")
+        self.assertIn("P0020 — Dmitry Karpov", pub_people)  # confirmed deceased via burial
+        self.assertIn("P0022 — Living (Private)", pub_people)  # unknown senior remains strictly redacted
+
 
 if __name__ == "__main__":
     unittest.main()

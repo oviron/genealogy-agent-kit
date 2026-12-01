@@ -33,21 +33,24 @@ class ValidationIssue:
         }
 
 
-def has_confirmed_death(person: dict[str, Any]) -> bool:
-    """Return True only when death has an attested date, place, or explicit confirmed=True flag."""
-    death = person.get("death")
-    if not isinstance(death, dict) or not death:
+def _has_attested_vital(ev: Any) -> bool:
+    if not isinstance(ev, dict) or not ev:
         return False
-    if death.get("confirmed") is True:
+    if ev.get("confirmed") is True:
         return True
-    d = death.get("date")
+    d = ev.get("date")
     if isinstance(d, dict) and any(d.get(k) for k in ("value", "raw", "from", "to")):
         return True
     if isinstance(d, str) and d.strip():
         return True
-    if isinstance(death.get("place"), str) and death["place"].strip():
+    if isinstance(ev.get("place"), str) and ev["place"].strip():
         return True
     return False
+
+
+def has_confirmed_death(person: dict[str, Any]) -> bool:
+    """Return True when death or burial has an attested date, place, or explicit confirmed=True flag."""
+    return _has_attested_vital(person.get("death")) or _has_attested_vital(person.get("burial"))
 
 
 def is_living_or_unknown(person: dict[str, Any]) -> bool:

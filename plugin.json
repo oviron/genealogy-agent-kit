@@ -1,7 +1,7 @@
 {
   "name": "genealogy-agent-kit",
   "displayName": "Genealogy Agent Kit",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Evidence-first genealogy research skills, regional archive packs, multi-model research team protocol, and deterministic GEDCOM/HTML/Markdown builder (genkit).",
   "suggestedPrompts": [
     "Initialize a new genealogy research workspace and log my starting family facts",

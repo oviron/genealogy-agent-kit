@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import collections
 import re
+from datetime import datetime, timezone
 from typing import Any
 
 from .store import ProjectStore, utc_now_iso
@@ -99,6 +100,153 @@ def _display_name(p: dict[str, Any]) -> str:
     return txt or p.get("label") or p["id"]
 
 
+def _score_blind_spot(
+    pid: str,
+    p: dict[str, Any],
+    *,
+    entries_count: int,
+    direct_searches_count: int,
+    cited_events_count: int,
+    birth_year: int | None,
+    death_year: int | None,
+    ref_year: int,
+) -> dict[str, Any] | None:
+    """Compute a deterministic neglect score for a deceased person (returns None for infant deaths or well-researched people)."""
+    if birth_year is not None and death_year is not None and 0 <= (death_year - birth_year) <= 2:
+        return None
+
+    missing_vital: list[str] = []
+    if birth_year is None and not (p.get("birth") or {}).get("place"):
+        missing_vital.append("birth")
+    if death_year is None and not (p.get("death") or {}).get("place"):
+        missing_vital.append("death")
+    if not p.get("burial"):
+        missing_vital.append("burial")
+    if not p.get("families_as_child"):
+        missing_vital.append("parents")
+
+    score = 0
+    reasons: list[str] = []
+    if entries_count == 0:
+        score += 4
+        reasons.append("0 entries")
+    elif entries_count == 1:
+        score += 2
+        reasons.append("1 entry")
+
+    if direct_searches_count == 0:
+        score += 3
+        reasons.append("0 direct searches")
+    elif direct_searches_count == 1:
+        score += 1
+        reasons.append("1 direct search")
+
+    if cited_events_count == 0:
+        score += 2
+        reasons.append("0 cited events")
+
+    core_missing = [m for m in ("birth", "death", "parents") if m in missing_vital]
+    score += len(core_missing)
+    if core_missing:
+        reasons.append(f"missing {'/'.join(core_missing)}")
+
+    has_spouse = bool(p.get("families_as_spouse"))
+    if has_spouse:
+        score += 3
+
+    # De-prioritize single-word patronymic-only stubs with zero dates/places and recent (<75y) fully-dated relatives
+    names = p.get("names") or {}
+    name_parts = [names.get(k) for k in ("given", "patronymic", "surname") if names.get(k)]
+    if len(name_parts) <= 1 and birth_year is None and death_year is None and not p.get("events"):
+        score -= 3
+    if not core_missing and birth_year is not None and birth_year > ref_year - 75:
+        score -= 4
+
+    if entries_count >= 4 or direct_searches_count >= 5:
+        score -= 3
+
+    if score < 5:
+        return None
+
+    return {
+        "person_id": pid,
+        "name": _display_name(p),
+        "confidence": p.get("confidence", "hypothesis"),
+        "birth_year": birth_year,
+        "death_year": death_year,
+        "entries_count": entries_count,
+        "direct_searches_count": direct_searches_count,
+        "cited_events_count": cited_events_count,
+        "missing_vital": missing_vital,
+        "has_spouse_or_children": has_spouse,
+        "neglect_score": score,
+        "why": "; ".join(reasons),
+    }
+
+
+def find_blind_spots(
+    store: ProjectStore,
+    *,
+    limit: int = 15,
+    current_year: int | None = None,
+) -> dict[str, list[dict[str, Any]]]:
+    """Identify neglected deceased people (blind spots) and >=95-year-old unknown-status seniors for local review."""
+    people = store.load_people()
+    entries = store.load_entries()
+    searches = store.load_searches()
+    ref_year = current_year if current_year is not None else datetime.now(timezone.utc).year
+
+    direct_searches: dict[str, int] = collections.Counter()
+    for row in searches:
+        if row.get("person_id"):
+            direct_searches[row["person_id"]] += 1
+
+    entries_by_person: dict[str, set[str]] = collections.defaultdict(set)
+    for eid, e in entries.items():
+        for m in e.get("mentions", []):
+            if m.get("person_id"):
+                entries_by_person[m["person_id"]].add(eid)
+
+    under: list[dict[str, Any]] = []
+    unk_seniors: list[dict[str, Any]] = []
+    for pid, p in sorted(people.items()):
+        by = extract_year((p.get("birth") or {}).get("date"))
+        dy = extract_year((p.get("death") or {}).get("date"))
+        if is_living_or_unknown(p):
+            if p.get("living", "unknown") == "unknown" and by is not None and by <= ref_year - 95:
+                unk_seniors.append(
+                    {
+                        "person_id": pid,
+                        "name": _display_name(p),
+                        "birth_year": by,
+                        "hint": "Born >=95 years ago with living='unknown'; verify status and set --living false if deceased.",
+                    }
+                )
+            continue
+
+        linked_eids = set(p.get("source_entries") or []) | entries_by_person.get(pid, set())
+        cited_evs = sum(1 for ev in p.get("events", []) if isinstance(ev, dict) and ev.get("source_entries"))
+        item = _score_blind_spot(
+            pid,
+            p,
+            entries_count=len(linked_eids),
+            direct_searches_count=direct_searches.get(pid, 0),
+            cited_events_count=cited_evs,
+            birth_year=by,
+            death_year=dy,
+            ref_year=ref_year,
+        )
+        if item is not None:
+            under.append(item)
+
+    under.sort(key=lambda x: (-x["neglect_score"], x["entries_count"], x["direct_searches_count"], x["person_id"]))
+    unk_seniors.sort(key=lambda x: (x["birth_year"], x["person_id"]))
+    return {
+        "under_researched_people": under[:limit] if limit > 0 else under,
+        "unknown_living_review": unk_seniors,
+    }
+
+
 def build_coverage_report(
     store: ProjectStore,
     *,
@@ -106,16 +254,19 @@ def build_coverage_report(
     line_id: str | None = None,
     include_fan: bool = False,
     gap_years: int = 10,
+    current_year: int | None = None,
 ) -> dict[str, Any]:
-    """Generate a factual local coverage report for biographical enrichment, source discovery, and FAN clues."""
+    """Generate a factual local coverage report for biographical enrichment, source discovery, blind spots, and FAN clues."""
     people = store.load_people()
     sources = store.load_sources()
     entries = store.load_entries()
     searches = store.load_searches()
     board = store.load_board()
+    ref_year = current_year if current_year is not None else datetime.now(timezone.utc).year
 
-    # Index searches by (person, facet) and by line / source
+    # Index searches by (person, facet), direct person_id, and by line / source
     searched_person_facets: dict[tuple[str, str], list[str]] = collections.defaultdict(list)
+    direct_searches_by_person: dict[str, int] = collections.Counter()
     searched_sources: set[str] = set()
     searches_by_line: dict[str, list[dict[str, Any]]] = collections.defaultdict(list)
     for row in searches:
@@ -123,8 +274,10 @@ def build_coverage_report(
             searched_sources.add(row["source_id"])
         if row.get("line"):
             searches_by_line[row["line"]].append(row)
-        if row.get("person_id") and row.get("facet"):
-            searched_person_facets[(row["person_id"], str(row["facet"]).lower())].append(row.get("outcome", ""))
+        if row.get("person_id"):
+            direct_searches_by_person[row["person_id"]] += 1
+            if row.get("facet"):
+                searched_person_facets[(row["person_id"], str(row["facet"]).lower())].append(row.get("outcome", ""))
 
     # Index mentions by person_id to see which entries have co-mentioned associates
     entries_by_person: dict[str, set[str]] = collections.defaultdict(set)
@@ -230,6 +383,17 @@ def build_coverage_report(
             if y2 - y1 >= gap_years:
                 gaps.append({"from_year": y1, "from_event": l1, "to_year": y2, "to_event": l2, "span_years": y2 - y1})
 
+        cited_evs = len(events_summary) - uncited_events
+        missing_vital: list[str] = []
+        if by is None and not (p.get("birth") or {}).get("place"):
+            missing_vital.append("birth")
+        if dy is None and not (p.get("death") or {}).get("place"):
+            missing_vital.append("death")
+        if not p.get("burial"):
+            missing_vital.append("burial")
+        if not p.get("families_as_child"):
+            missing_vital.append("parents")
+
         person_reports.append(
             {
                 "person_id": pid,
@@ -237,6 +401,10 @@ def build_coverage_report(
                 "confidence": p.get("confidence", "hypothesis"),
                 "birth_year": by,
                 "death_year": dy,
+                "entries_count": len(linked_eids),
+                "direct_searches_count": direct_searches_by_person.get(pid, 0),
+                "cited_events_count": cited_evs,
+                "missing_vital": missing_vital,
                 "events_count": len(events_summary),
                 "uncited_events": uncited_events,
                 "facet_matrix": facet_matrix,
@@ -324,12 +492,16 @@ def build_coverage_report(
                     }
                 )
 
+    blind_spots = find_blind_spots(store, limit=15, current_year=ref_year)
+
     return {
         "generated_at": utc_now_iso(),
         "local_only": True,
         "gap_years_threshold": gap_years,
         "people_covered": len(person_reports),
         "people": person_reports,
+        "under_researched_people": blind_spots["under_researched_people"],
+        "unknown_living_review": blind_spots["unknown_living_review"],
         "lines": line_reports,
         "unexploited_candidate_sources": global_unexploited,
         "fan_recurring_associates": fan_clusters,

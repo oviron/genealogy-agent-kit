@@ -2,6 +2,16 @@
 
 All notable changes to `genealogy-agent-kit` are documented in this file.
 
+## [0.2.4] - 2026-12-01
+
+Person-level balance & blind-spot detection release preventing multi-sprint skew toward a few "hot" individuals while quieter deceased relatives remain at zero entries and zero searches.
+
+### Person-Level Balance & Privacy-Safe Detection
+- **Burial confirms deceased status (`validate.has_confirmed_death`):** an attested `burial` (with non-empty `date` or `place`) now counts alongside `death` so deceased relatives with a known grave/urn but unknown death date are no longer treated as `living: "unknown"` and silently dropped from `genkit coverage`.
+- **Blind-spot ranking in `genkit coverage`:** adds `under_researched_people` (top 15 adult deceased persons ranked by deterministic `neglect_score` combining `0–1` entries, `0–1` direct searches, `0` cited events, missing vital milestones, and structural spouse/parent role; excludes confirmed infant deaths) plus `unknown_living_review` (local-only list of `living: "unknown"` seniors born ≥95 years ago to verify `--living false` without weakening `--public` redaction). Enriches each person row with `entries_count`, `direct_searches_count`, `cited_events_count`, and `missing_vital`.
+- **Automatic surfacing in `genkit next` & `BOARD.md`:** `genkit next` now returns `blind_spot_people` (top 5) and `unknown_living_review`, and private `BOARD.md` (injected automatically after every context compaction) renders a compact `## Blind Spots — Under-Researched Deceased People` table so neglected ancestors never disappear from view.
+- **Methodology (`genealogy-research` & `discovery-and-biography.md`):** adds the **Person-Level Balance Rule** (dedicate ≥1 block per sprint/cycle to top `under_researched_people`, and pass `--person <PID>` to `genkit log-search`).
+
 ## [0.2.3] - 2026-12-01
 
 Polish & hardening release from a 6-hour continuous multi-agent marathon sprint (`366.8` wall-clock minutes, `107` searches, `0` validation errors, `20` `update-entry` calls).

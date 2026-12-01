@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "genealogy-agent-kit"
-version = "0.2.3"
+version = "0.2.4"
 description = "Evidence-first genealogy research skills, multi-agent blackboard protocol, Source Discovery, biographical reconstruction, and deterministic CLI (genkit) for any AI coding agent."
 readme = "README.md"
 license = { text = "MIT" }

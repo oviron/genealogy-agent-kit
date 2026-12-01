@@ -108,6 +108,27 @@ def export_board_md(store: ProjectStore) -> str:
                 f"| `{h['id']}` | `{h.get('line', '—')}` | {h.get('claim_kind', 'other')} | "
                 f"{h.get('statement', '')} | {h.get('decisive_test', '—')} | {h.get('found_by', '—')} | {h.get('verified_by', '—')} |\n"
             )
+
+    from .coverage import find_blind_spots
+
+    spots = find_blind_spots(store, limit=8)
+    under = spots["under_researched_people"]
+    if under:
+        lines_md.append(f"\n## Blind Spots — Under-Researched Deceased People (Top {len(under)})\n\n")
+        lines_md.append("| ID | Person | Years | Entries | Direct Searches | Missing | Why |\n")
+        lines_md.append("|---|---|---|---:|---:|---|---|\n")
+        for item in under:
+            by = item["birth_year"] if item["birth_year"] is not None else "?"
+            dy = item["death_year"] if item["death_year"] is not None else "?"
+            miss = ", ".join(item["missing_vital"]) if item["missing_vital"] else "—"
+            lines_md.append(
+                f"| `{item['person_id']}` | {item['name']} | {by}–{dy} | "
+                f"{item['entries_count']} | {item['direct_searches_count']} | {miss} | {item['why']} |\n"
+            )
+    unk_seniors = spots["unknown_living_review"]
+    if unk_seniors:
+        summary = ", ".join(f"`{u['person_id']}` {u['name']} ({u['birth_year']})" for u in unk_seniors[:8])
+        lines_md.append(f"\n- **Unknown-status seniors (verify `--living false` if deceased):** {summary}\n")
     return "".join(lines_md)
 
 
